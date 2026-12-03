@@ -1,0 +1,3191 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Universeller Lern-Hub | Word &amp; PDF zu Lernplan, Spickzettel &amp; Probearbeit</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PDF.js 3.11.174 (UMD-Build, funktioniert auch direkt per file://) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Mammoth.js 1.6.0 für Word (.docx) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-base: #050505;
+      --bg-surface: #0d0d10;
+      --bg-elevated: #15151a;
+      --border-subtle: #1f1f26;
+      --border-strong: #2e2e38;
+      --accent-primary: #00e5ff;
+      --accent-secondary: #8b5cf6;
+      --accent-primary-rgb: 0, 229, 255;
+      --accent-secondary-rgb: 139, 92, 246;
+      --text-main: #f4f4f6;
+      --text-muted: #9ca3af;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-main);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease;
+    }
+
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+    .surface-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .surface-card:hover { border-color: var(--border-strong); }
+
+    .surface-elevated {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .text-accent { color: var(--accent-primary); }
+    .text-accent-sec { color: var(--accent-secondary); }
+    .bg-accent { background-color: var(--accent-primary); color: #050505; }
+    .bg-accent-soft {
+      background-color: rgba(var(--accent-primary-rgb), 0.11);
+      border: 1px solid rgba(var(--accent-primary-rgb), 0.28);
+      color: var(--accent-primary);
+    }
+    .bg-accent-sec-soft {
+      background-color: rgba(var(--accent-secondary-rgb), 0.11);
+      border: 1px solid rgba(var(--accent-secondary-rgb), 0.28);
+      color: var(--accent-secondary);
+    }
+    .border-accent { border-color: var(--accent-primary) !important; }
+    .glow-accent { box-shadow: 0 0 24px -8px rgba(var(--accent-primary-rgb), 0.45); }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: #272730; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent-primary); }
+
+    .perspective-1000 { perspective: 1000px; }
+    .transform-style-3d {
+      transform-style: preserve-3d;
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .rotate-y-180 { transform: rotateY(180deg); }
+
+    .dropzone-active {
+      border-color: var(--accent-primary) !important;
+      background-color: rgba(var(--accent-primary-rgb), 0.08) !important;
+    }
+
+    input[type="color"] {
+      -webkit-appearance: none;
+      border: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      cursor: pointer;
+      background: transparent;
+      padding: 0;
+    }
+    input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+    input[type="color"]::-webkit-color-swatch {
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-white selection:text-black">
+
+  <!-- ======================================================================= -->
+  <!-- TOP HEADER & NAVIGATION                                                 -->
+  <!-- ======================================================================= -->
+  <header class="sticky top-0 z-40 backdrop-blur-xl border-b" style="background-color: rgba(5, 5, 5, 0.90); border-color: var(--border-subtle);">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div id="header-badge" class="w-9 h-9 rounded-xl flex items-center justify-center font-mono font-bold text-xs bg-accent-soft glow-accent shrink-0">
+          HUB
+        </div>
+        <div class="min-w-0">
+          <h1 id="header-title" class="text-sm sm:text-base font-bold tracking-tight text-white truncate">
+            LF3 Kompaktes Lern-Dashboard
+          </h1>
+          <p id="header-subtitle" class="text-[11px] sm:text-xs text-zinc-400 truncate">
+            Word/PDF Import • Lernplan • Spickzettel • Karteikarten • Probearbeit
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Projekt-Wechsler -->
+        <div class="flex items-center gap-1.5">
+          <select id="project-selector" onchange="switchProject(this.value)" title="Aktives Lernpaket wechseln" class="max-w-[180px] sm:max-w-[240px] px-2.5 py-1.5 rounded-xl surface-elevated text-xs font-medium text-white focus:outline-none focus:border-accent cursor-pointer">
+          </select>
+          <button onclick="exportActiveProject()" title="Aktives Lernpaket als JSON sichern" class="px-2.5 py-1.5 rounded-xl surface-elevated text-xs text-zinc-300 hover:text-white hover:border-zinc-500 cursor-pointer">💾</button>
+          <label title="Lernpaket (.json) laden" class="px-2.5 py-1.5 rounded-xl surface-elevated text-xs text-zinc-300 hover:text-white hover:border-zinc-500 cursor-pointer">
+            📂<input type="file" accept=".json" class="hidden" onchange="importProjectJsonFile(event)" />
+          </label>
+          <button id="delete-project-btn" onclick="deleteActiveProject()" title="Aktives Lernpaket löschen" class="px-2.5 py-1.5 rounded-xl surface-elevated text-xs text-rose-400 hover:bg-rose-500/15 cursor-pointer hidden">🗑️</button>
+        </div>
+
+        <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl surface-elevated text-xs">
+          <span class="text-zinc-400">Bereit:</span>
+          <div class="w-16 h-1.5 rounded-full bg-zinc-800 overflow-hidden">
+            <div id="global-progress-bar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background-color: var(--accent-primary);"></div>
+          </div>
+          <span id="global-progress-text" class="font-mono font-semibold text-accent">0%</span>
+        </div>
+
+        <button id="toggle-customizer-btn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium surface-elevated hover:border-zinc-500 transition cursor-pointer">
+          <span class="w-2.5 h-2.5 rounded-full inline-block" style="background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));"></span>
+          <span class="hidden sm:inline">Farben</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t overflow-x-auto" style="border-color: var(--border-subtle);">
+      <nav class="flex space-x-1.5 py-2 min-w-max" aria-label="Hauptnavigation">
+        <button data-tab="upload" class="tab-btn active-tab px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition flex items-center gap-2 cursor-pointer">
+          <span>📥</span> Word &amp; PDF Import
+        </button>
+        <button data-tab="plan" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition flex items-center gap-2 cursor-pointer text-zinc-400 hover:text-white">
+          <span>📅</span> Lernplan <span id="nav-count-plan" class="text-[11px] font-mono opacity-80"></span>
+        </button>
+        <button data-tab="modules" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition flex items-center gap-2 cursor-pointer text-zinc-400 hover:text-white">
+          <span>⚡</span> Spickzettel <span id="nav-count-modules" class="text-[11px] font-mono opacity-80"></span>
+        </button>
+        <button data-tab="flashcards" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition flex items-center gap-2 cursor-pointer text-zinc-400 hover:text-white">
+          <span>🗂️</span> Karteikarten <span id="nav-count-fc" class="text-[11px] font-mono opacity-80"></span>
+        </button>
+        <button data-tab="exam" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition flex items-center gap-2 cursor-pointer text-zinc-400 hover:text-white">
+          <span>🎯</span> Probearbeit <span id="nav-count-exam" class="text-[11px] font-mono opacity-80"></span>
+        </button>
+        <button id="nav-btn-simulators" data-tab="simulators" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition flex items-center gap-2 cursor-pointer text-zinc-400 hover:text-white">
+          <span>🛠️</span> LF3-Tools
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-2xl surface-elevated border-accent text-xs sm:text-sm text-white shadow-2xl"></div>
+
+  <!-- ======================================================================= -->
+  <!-- LIVE COLOR CUSTOMIZER PANEL                                             -->
+  <!-- ======================================================================= -->
+  <div id="customizer-panel" class="hidden fixed top-20 right-4 sm:right-8 z-50 w-80 sm:w-96 rounded-2xl p-5 shadow-2xl surface-card backdrop-blur-2xl">
+    <div class="flex items-center justify-between pb-3 mb-4 border-b" style="border-color: var(--border-subtle);">
+      <div>
+        <h3 class="text-sm font-bold text-white">Design &amp; Farben</h3>
+        <p class="text-xs text-zinc-400">Live-Anpassung • Lokal gespeichert</p>
+      </div>
+      <button id="close-customizer-btn" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer">✕</button>
+    </div>
+
+    <div class="mb-4">
+      <label class="block text-xs font-medium text-zinc-400 mb-2">Akzent-Themes</label>
+      <div class="grid grid-cols-3 gap-2">
+        <button class="preset-btn flex items-center gap-2 px-2.5 py-2 rounded-xl surface-elevated text-xs hover:border-zinc-500 cursor-pointer" data-primary="#00e5ff" data-secondary="#8b5cf6">
+          <span class="w-3 h-3 rounded-full bg-[#00e5ff]"></span> Cyan
+        </button>
+        <button class="preset-btn flex items-center gap-2 px-2.5 py-2 rounded-xl surface-elevated text-xs hover:border-zinc-500 cursor-pointer" data-primary="#10b981" data-secondary="#06b6d4">
+          <span class="w-3 h-3 rounded-full bg-[#10b981]"></span> Emerald
+        </button>
+        <button class="preset-btn flex items-center gap-2 px-2.5 py-2 rounded-xl surface-elevated text-xs hover:border-zinc-500 cursor-pointer" data-primary="#a855f7" data-secondary="#ec4899">
+          <span class="w-3 h-3 rounded-full bg-[#a855f7]"></span> Violett
+        </button>
+        <button class="preset-btn flex items-center gap-2 px-2.5 py-2 rounded-xl surface-elevated text-xs hover:border-zinc-500 cursor-pointer" data-primary="#f59e0b" data-secondary="#ef4444">
+          <span class="w-3 h-3 rounded-full bg-[#f59e0b]"></span> Amber
+        </button>
+        <button class="preset-btn flex items-center gap-2 px-2.5 py-2 rounded-xl surface-elevated text-xs hover:border-zinc-500 cursor-pointer" data-primary="#f43f5e" data-secondary="#fb923c">
+          <span class="w-3 h-3 rounded-full bg-[#f43f5e]"></span> Crimson
+        </button>
+        <button class="preset-btn flex items-center gap-2 px-2.5 py-2 rounded-xl surface-elevated text-xs hover:border-zinc-500 cursor-pointer" data-primary="#ffffff" data-secondary="#a1a1aa">
+          <span class="w-3 h-3 rounded-full bg-white"></span> Mono
+        </button>
+      </div>
+    </div>
+
+    <div class="space-y-2.5 mb-4">
+      <div class="flex items-center justify-between p-2.5 rounded-xl surface-elevated">
+        <div>
+          <div class="text-xs font-medium text-white">Primärfarbe</div>
+          <div id="primary-hex-label" class="text-[11px] font-mono text-zinc-400">#00e5ff</div>
+        </div>
+        <input type="color" id="picker-primary" value="#00e5ff" />
+      </div>
+
+      <div class="flex items-center justify-between p-2.5 rounded-xl surface-elevated">
+        <div>
+          <div class="text-xs font-medium text-white">Sekundärfarbe</div>
+          <div id="secondary-hex-label" class="text-[11px] font-mono text-zinc-400">#8b5cf6</div>
+        </div>
+        <input type="color" id="picker-secondary" value="#8b5cf6" />
+      </div>
+
+      <div class="p-2.5 rounded-xl surface-elevated">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <div class="text-xs font-medium text-white">Schwarz-Stufe</div>
+            <div id="bg-hex-label" class="text-[11px] font-mono text-zinc-400">#050505</div>
+          </div>
+          <input type="color" id="picker-bg" value="#050505" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button class="bg-preset-btn py-1.5 px-2.5 rounded-lg text-[11px] bg-[#050505] border border-zinc-800 text-zinc-300 hover:border-zinc-500 cursor-pointer" data-bg="#050505" data-surface="#0d0d10" data-elevated="#15151a">
+            Pure OLED Black
+          </button>
+          <button class="bg-preset-btn py-1.5 px-2.5 rounded-lg text-[11px] bg-[#0e0e13] border border-zinc-800 text-zinc-300 hover:border-zinc-500 cursor-pointer" data-bg="#0e0e13" data-surface="#16161d" data-elevated="#1f1f29">
+            Soft Charcoal
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <button id="reset-theme-btn" class="w-full py-2 rounded-xl text-xs font-medium text-zinc-300 surface-elevated hover:text-white hover:border-zinc-500 transition cursor-pointer">
+      Standard-Schwarz wiederherstellen
+    </button>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MAIN CONTENT                                                            -->
+  <!-- ======================================================================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 0: WORD & PDF IMPORT + GENERATOR                                  -->
+    <!-- ===================================================================== -->
+    <section id="tab-upload" class="tab-content space-y-6">
+      <div class="surface-card rounded-2xl p-5 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-accent-soft">Neues Lernpaket erstellen</span>
+            <h2 class="text-lg sm:text-xl font-bold text-white mt-1.5">Word- (.docx) &amp; PDF-Dateien einlesen</h2>
+            <p class="text-xs text-zinc-400">Ziehe deine Skripte, Arbeitsblätter oder Mitschriften hier rein – die Webseite extrahiert den Text und erstellt Spickzettel, Lernplan, Karteikarten und Probearbeiten.</p>
+          </div>
+          <button onclick="clearUploadQueue()" class="px-3 py-1.5 rounded-xl surface-elevated text-xs text-zinc-300 hover:text-white cursor-pointer shrink-0">↺ Liste leeren</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div class="md:col-span-2">
+            <label class="block text-[11px] text-zinc-400 mb-1">Fach / Thema des Lernpakets</label>
+            <input id="new-proj-title" type="text" placeholder="z. B. LF5 Datenbanken &amp; SQL oder BWL Klassenarbeit" class="w-full px-3 py-2 rounded-xl bg-black/60 border text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-accent" style="border-color: var(--border-strong);" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-zinc-400 mb-1">Prüfungsdatum (für Lernplan)</label>
+            <input id="new-proj-date" type="date" class="w-full px-3 py-2 rounded-xl bg-black/60 border text-xs sm:text-sm text-white focus:outline-none focus:border-accent" style="border-color: var(--border-strong);" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-zinc-400 mb-1">Lernzeit pro Tag (Minuten)</label>
+            <input id="new-proj-minutes" type="number" value="45" min="15" max="360" step="5" class="w-full px-3 py-2 rounded-xl bg-black/60 border text-xs sm:text-sm font-mono text-white focus:outline-none focus:border-accent" style="border-color: var(--border-strong);" />
+          </div>
+        </div>
+
+        <div id="dropzone" class="rounded-2xl border-2 border-dashed p-6 sm:p-8 text-center transition cursor-pointer hover:border-zinc-500" style="border-color: var(--border-strong); background-color: rgba(0,0,0,0.35);">
+          <input id="file-input" type="file" multiple accept=".pdf,.docx,.txt,.md,.doc" class="hidden" />
+          <div class="text-2xl mb-2">📄 📑 📝</div>
+          <div class="text-sm font-semibold text-white">Word (.docx), PDF (.pdf) oder Text (.txt/.md) hierher ziehen oder klicken</div>
+          <p class="text-xs text-zinc-400 mt-1">Mehrere Dateien gleichzeitig möglich • Auslesen passiert direkt in deinem Browser</p>
+          <p class="text-[11px] text-zinc-500 mt-2">Hinweis: Reine Bild-Scans (PDF ohne markierbaren Text) und sehr alte .doc-Dateien (vor Word 2007) können nicht direkt ausgelesen werden.</p>
+        </div>
+
+        <div id="uploaded-files-list" class="space-y-2 hidden"></div>
+
+        <details class="rounded-xl surface-elevated p-3">
+          <summary class="text-xs font-medium text-zinc-300 cursor-pointer select-none">✏️ Optional: Zusätzliche Notizen / Text direkt einfügen</summary>
+          <textarea id="manual-text-input" rows="5" placeholder="Hier kannst du auch direkt Text aus Folien, Word oder Moodle reinkopieren..." class="mt-2.5 w-full p-3 rounded-xl bg-black/60 border text-xs font-mono text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-accent" style="border-color: var(--border-strong);"></textarea>
+        </details>
+      </div>
+
+      <!-- 3 Generation Modes -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- MODE 1: LOCAL -->
+        <div class="surface-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-accent-soft">Modus 1 • Sofort &amp; Lokal</span>
+              <span class="text-[11px] text-zinc-400">Ohne API-Key</span>
+            </div>
+            <h3 class="text-base font-bold text-white">Direkt im Browser generieren</h3>
+            <p class="text-xs text-zinc-400 leading-relaxed">
+              Zerlegt deine hochgeladenen Dokumente nach Überschriften, Definitionen und Kernpunkten. Erstellt sofort Spickzettel, Lernplan, Karteikarten und automatische Probearbeit-Aufgaben.
+            </p>
+            <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-200">
+              <strong>Ehrlicher Hinweis:</strong> Funktioniert sofort ohne KI, aber automatisch erzeugte Prüfungsfragen sind regelbasiert (mechanischer als echte KI-Fragen). Für Klausur-Qualität wie bei LF3 nutze Modus 2 oder 3.
+            </div>
+          </div>
+          <button onclick="runLocalGeneration()" class="w-full py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-accent hover:opacity-90 transition cursor-pointer">
+            ⚡ Jetzt lokal generieren
+          </button>
+        </div>
+
+        <!-- MODE 2: AI BRIDGE -->
+        <div class="surface-card rounded-2xl p-5 flex flex-col justify-between space-y-4 border-accent/40">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">Modus 2 • Empfohlen</span>
+              <span class="text-[11px] text-zinc-400">Kostenlos &amp; Top-Qualität</span>
+            </div>
+            <h3 class="text-base font-bold text-white">KI-Bridge (Prompt kopieren → JSON)</h3>
+            <p class="text-xs text-zinc-400 leading-relaxed">
+              1. Klicke auf „Prompt kopieren“ (enthält alle ausgelesenen Word/PDF-Texte + festes Format).<br/>
+              2. Füge den Prompt in Gemini / ChatGPT ein.<br/>
+              3. Kopiere die JSON-Antwort unten rein → fertiges Lernpaket auf LF3-Niveau.
+            </p>
+            <div class="flex gap-2">
+              <button onclick="copyAiBridgePrompt()" class="flex-1 py-2 px-3 rounded-xl text-xs font-semibold bg-accent-soft hover:opacity-90 cursor-pointer">
+                📋 1. Prompt + Text kopieren
+              </button>
+              <button onclick="togglePromptPreview()" class="py-2 px-2.5 rounded-xl text-xs surface-elevated text-zinc-300 hover:text-white cursor-pointer" title="Prompt anzeigen">👁️</button>
+            </div>
+            <textarea id="ai-prompt-preview" rows="3" readonly class="hidden w-full p-2.5 rounded-xl bg-black/70 border text-[11px] font-mono text-zinc-300" style="border-color: var(--border-strong);"></textarea>
+            <textarea id="ai-json-import-box" rows="3" placeholder="2. Hier die JSON-Antwort der KI einfügen..." class="w-full p-2.5 rounded-xl bg-black/60 border text-[11px] font-mono text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-accent" style="border-color: var(--border-strong);"></textarea>
+          </div>
+          <button onclick="importAiBridgeJson()" class="w-full py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30 transition cursor-pointer">
+            ✅ 2. KI-JSON als Lernpaket laden
+          </button>
+        </div>
+
+        <!-- MODE 3: DIRECT GEMINI API -->
+        <div class="surface-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-accent-sec-soft">Modus 3 • Direkte API</span>
+              <span class="text-[11px] text-zinc-400">Optional</span>
+            </div>
+            <h3 class="text-base font-bold text-white">Vollautomatisch via Gemini API</h3>
+            <p class="text-xs text-zinc-400 leading-relaxed">
+              Mit einem eigenen Google Gemini API-Key erstellt die Webseite das komplette Lernpaket mit 1 Klick vollautomatisch.
+            </p>
+            <div class="space-y-2 pt-1">
+              <input id="gemini-api-key" type="password" placeholder="Gemini API-Key (AIza...)" class="w-full px-3 py-2 rounded-xl bg-black/60 border text-xs font-mono text-white placeholder-zinc-500 focus:outline-none focus:border-accent" style="border-color: var(--border-strong);" />
+              <div class="flex items-center justify-between gap-2">
+                <select id="gemini-model-select" class="flex-1 px-2.5 py-1.5 rounded-xl surface-elevated text-xs text-white focus:outline-none">
+                  <option value="gemini-2.5-flash">gemini-2.5-flash (schnell)</option>
+                  <option value="gemini-2.5-pro">gemini-2.5-pro (detaillierter)</option>
+                </select>
+                <label class="flex items-center gap-1.5 text-[11px] text-zinc-400 cursor-pointer shrink-0">
+                  <input id="save-api-key-cb" type="checkbox" onchange="handleSaveKeyToggle()" class="accent-cyan-400" />
+                  Lokal merken
+                </label>
+              </div>
+              <p class="text-[10px] text-zinc-500">Der Key wird ausschließlich direkt an Google (generativelanguage.googleapis.com) gesendet.</p>
+            </div>
+          </div>
+          <button id="gemini-api-btn" onclick="runGeminiApiGeneration()" class="w-full py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-accent-sec-soft hover:opacity-90 transition cursor-pointer">
+            🤖 Mit Gemini API generieren
+          </button>
+        </div>
+      </div>
+
+      <!-- Saved Projects Overview -->
+      <div class="surface-card rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-white">Deine gespeicherten Lernpakete</h3>
+            <p class="text-xs text-zinc-400">Werden lokal in deinem Browser gespeichert (localStorage). Nutze 💾 oben zum Sichern als Datei.</p>
+          </div>
+          <span id="storage-usage-badge" class="text-[11px] font-mono px-2.5 py-1 rounded-lg surface-elevated text-zinc-400"></span>
+        </div>
+        <div id="projects-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: LERNPLAN                                                       -->
+    <!-- ===================================================================== -->
+    <section id="tab-plan" class="tab-content hidden space-y-5">
+      <div class="surface-card rounded-2xl p-5 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div>
+          <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-accent-soft">Strukturierte Prüfungsvorbereitung</span>
+          <h2 id="plan-title" class="text-lg sm:text-xl font-bold text-white mt-1.5">Lernplan</h2>
+          <p id="plan-summary" class="text-xs text-zinc-400 mt-0.5"></p>
+        </div>
+        <div class="flex flex-wrap items-end gap-2.5">
+          <div>
+            <label class="block text-[11px] text-zinc-400 mb-1">Prüfungsdatum</label>
+            <input id="plan-exam-date" type="date" class="px-3 py-1.5 rounded-xl bg-black/60 border text-xs text-white" style="border-color: var(--border-strong);" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-zinc-400 mb-1">Minuten / Tag</label>
+            <input id="plan-daily-min" type="number" min="15" max="360" step="5" value="45" class="w-24 px-3 py-1.5 rounded-xl bg-black/60 border text-xs font-mono text-white" style="border-color: var(--border-strong);" />
+          </div>
+          <button onclick="recalculateActivePlan()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-accent-soft hover:opacity-90 cursor-pointer">
+            🔄 Plan neu berechnen
+          </button>
+        </div>
+      </div>
+
+      <div id="plan-phases-bar" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+      <div id="plan-days-container" class="space-y-3"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: KOMPAKTE SPICKZETTEL-MODULE                                    -->
+    <!-- ===================================================================== -->
+    <section id="tab-modules" class="tab-content hidden space-y-5">
+      <div class="surface-card rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="expandAllModules(true)" class="px-3 py-1.5 rounded-xl text-xs font-medium surface-elevated text-zinc-300 hover:text-white cursor-pointer">Alle aufklappen</button>
+          <button onclick="expandAllModules(false)" class="px-3 py-1.5 rounded-xl text-xs font-medium surface-elevated text-zinc-300 hover:text-white cursor-pointer">Alle zuklappen</button>
+          <span class="text-xs text-zinc-500 hidden sm:inline">• Klicke auf eine Karte, um Details &amp; Checkliste zu öffnen</span>
+        </div>
+        <div class="relative w-full lg:w-80">
+          <input id="module-search" type="text" placeholder="Schnellsuche in allen Modulen..." class="w-full pl-9 pr-4 py-2 rounded-xl text-xs sm:text-sm bg-black/70 border text-white placeholder-zinc-500 focus:outline-none focus:border-accent" style="border-color: var(--border-strong);" />
+          <span class="absolute left-3 top-2 text-zinc-500 text-sm">🔍</span>
+        </div>
+      </div>
+
+      <div id="module-pills" class="flex flex-wrap gap-1.5"></div>
+      <div id="modules-container" class="space-y-3"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: KARTEIKARTEN-TRAINER                                           -->
+    <!-- ===================================================================== -->
+    <section id="tab-flashcards" class="tab-content hidden space-y-5">
+      <div class="surface-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 id="fc-header-title" class="text-base sm:text-lg font-bold text-white">Karteikarten-Trainer</h2>
+          <p class="text-xs text-zinc-400">Karte anklicken zum Umdrehen • Fortschritt wird pro Lernpaket gespeichert.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="flashcard-category" onchange="filterFlashcards()" class="px-3 py-2 rounded-xl surface-elevated text-xs text-white focus:outline-none"></select>
+          <button onclick="shuffleFlashcards()" class="px-3 py-2 rounded-xl surface-elevated text-xs text-zinc-300 hover:text-white cursor-pointer">🔀 Mischen</button>
+          <button onclick="toggleAddCardForm()" class="px-3 py-2 rounded-xl bg-accent-soft text-xs font-semibold cursor-pointer">+ Karte</button>
+        </div>
+      </div>
+
+      <div id="add-card-form" class="hidden surface-card rounded-2xl p-4 space-y-3">
+        <div class="text-xs font-bold text-white">Eigene Karteikarte hinzufügen</div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <input id="new-fc-cat" type="text" placeholder="Kategorie (z. B. Kapitel 1)" class="px-3 py-2 rounded-xl bg-black/60 border text-xs text-white" style="border-color: var(--border-strong);" />
+          <input id="new-fc-q" type="text" placeholder="Frage / Begriff" class="px-3 py-2 rounded-xl bg-black/60 border text-xs text-white" style="border-color: var(--border-strong);" />
+          <input id="new-fc-a" type="text" placeholder="Antwort / Erklärung" class="px-3 py-2 rounded-xl bg-black/60 border text-xs text-white" style="border-color: var(--border-strong);" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button onclick="toggleAddCardForm()" class="px-3 py-1.5 rounded-lg surface-elevated text-xs text-zinc-400 cursor-pointer">Abbrechen</button>
+          <button onclick="addCustomFlashcard()" class="px-4 py-1.5 rounded-lg bg-accent text-xs font-bold cursor-pointer">Speichern</button>
+        </div>
+      </div>
+
+      <div class="max-w-2xl mx-auto">
+        <div class="flex items-center justify-between text-xs text-zinc-400 mb-2 px-1">
+          <span id="fc-counter" class="font-mono">Karte 0 / 0</span>
+          <span id="fc-badge" class="px-2.5 py-0.5 rounded-full bg-accent-soft font-mono">Kategorie</span>
+        </div>
+
+        <div onclick="flipCard()" class="perspective-1000 w-full h-64 sm:h-72 cursor-pointer select-none">
+          <div id="fc-inner" class="relative w-full h-full transform-style-3d">
+            <div class="absolute inset-0 backface-hidden surface-card rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center text-center glow-accent overflow-y-auto">
+              <span class="text-[10px] font-mono uppercase tracking-widest text-zinc-500 mb-3">Frage (Antippen zum Umdrehen)</span>
+              <h3 id="fc-front-text" class="text-base sm:text-xl font-bold text-white leading-snug"></h3>
+            </div>
+            <div class="absolute inset-0 backface-hidden rotate-y-180 surface-elevated rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center text-center border-accent overflow-y-auto">
+              <span class="text-[10px] font-mono uppercase tracking-widest text-accent mb-3">Musterantwort</span>
+              <p id="fc-back-text" class="text-xs sm:text-sm text-zinc-200 leading-relaxed"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 mt-4">
+          <button onclick="prevCard()" class="px-4 py-2 rounded-xl surface-elevated text-xs font-medium text-zinc-300 hover:text-white cursor-pointer">← Zurück</button>
+          <div class="flex gap-2">
+            <button onclick="markCard(false)" class="px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-medium cursor-pointer">Nochmal üben</button>
+            <button onclick="markCard(true)" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-medium cursor-pointer">✓ Gewusst</button>
+          </div>
+          <button onclick="nextCard()" class="px-4 py-2 rounded-xl surface-elevated text-xs font-medium text-zinc-300 hover:text-white cursor-pointer">Weiter →</button>
+        </div>
+        <div class="text-center mt-2.5 text-xs text-zinc-500">
+          Gewusst: <span id="fc-mastered-count" class="text-emerald-400 font-mono font-bold">0</span> / <span id="fc-total-count" class="font-mono">0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: PROBEARBEIT-SIMULATOR (R/F + MC + OFFENE KLAUSURFRAGEN)        -->
+    <!-- ===================================================================== -->
+    <section id="tab-exam" class="tab-content hidden space-y-5">
+      <div class="surface-card rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <h2 id="exam-header-title" class="text-base sm:text-lg font-bold text-white">Probearbeit-Simulator</h2>
+          <p class="text-xs text-zinc-400">Richtig/Falsch + Multiple Choice + Offene Klausurfragen inkl. Timer &amp; IHK-Notenschlüssel.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl surface-elevated text-xs">
+            <span class="text-zinc-400">⏱️</span>
+            <span id="exam-timer-display" class="font-mono font-bold text-white">45:00</span>
+            <button onclick="toggleExamTimer()" id="exam-timer-btn" class="ml-1 px-2 py-0.5 rounded bg-accent-soft text-[11px] cursor-pointer">Start</button>
+            <button onclick="resetExamTimer()" class="px-1.5 py-0.5 rounded surface-card text-[11px] text-zinc-400 hover:text-white cursor-pointer">↺</button>
+          </div>
+          <button onclick="showExamGradeSummary()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-accent cursor-pointer">📊 Auswerten</button>
+        </div>
+      </div>
+
+      <div class="surface-elevated rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="switchExamMode('tf')" id="exam-mode-tf-btn" class="px-3 py-1.5 rounded-xl font-semibold bg-accent-soft cursor-pointer">1. Richtig / Falsch (0)</button>
+          <button onclick="switchExamMode('mc')" id="exam-mode-mc-btn" class="px-3 py-1.5 rounded-xl font-semibold surface-card text-zinc-400 cursor-pointer">2. Multiple Choice (0)</button>
+          <button onclick="switchExamMode('open')" id="exam-mode-open-btn" class="px-3 py-1.5 rounded-xl font-semibold surface-card text-zinc-400 cursor-pointer">3. Offene Aufgaben (0)</button>
+        </div>
+        <div class="flex items-center gap-3">
+          <span>Gesamt: <strong id="exam-score" class="font-mono text-accent">0</strong> / <span id="exam-total" class="font-mono text-zinc-400">0</span> Pkt.</span>
+          <button onclick="resetExam()" class="px-3 py-1 rounded-lg surface-card text-zinc-300 hover:text-white cursor-pointer">↺ Reset</button>
+        </div>
+      </div>
+
+      <div id="exam-grade-box" class="hidden surface-card rounded-2xl p-4 border-accent"></div>
+
+      <div id="exam-tf-container" class="space-y-2.5"></div>
+      <div id="exam-mc-container" class="hidden space-y-3"></div>
+      <div id="exam-open-container" class="hidden space-y-3"></div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 5: INTERAKTIVE LF3-TOOLS (AKTIV BEIM LF3-PAKET)                   -->
+    <!-- ===================================================================== -->
+    <section id="tab-simulators" class="tab-content hidden space-y-6">
+      <!-- ROW 1: STRUKTURIERTE VERKABELUNG (LS2j) - ETHERNET DECODER & LINK-CHECKER -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Ethernet Standard Decoder -->
+        <div class="surface-card rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-accent-soft">LS2j • Ethernet-Decoder</span>
+            <h3 class="text-base sm:text-lg font-bold text-white mt-2">Ethernet-Bezeichnung zerlegen</h3>
+            <p class="text-xs text-zinc-400 mb-3">Wähle einen Standard aus (z. B. Schulnetz <code class="text-accent">1000Base-T</code>):</p>
+
+            <div class="flex flex-wrap gap-1.5 mb-4">
+              <button onclick="decodeEthernet('1000Base-T')" class="eth-btn px-2.5 py-1.5 rounded-lg text-xs font-mono bg-accent-soft cursor-pointer">1000Base-T</button>
+              <button onclick="decodeEthernet('100Base-T')" class="eth-btn px-2.5 py-1.5 rounded-lg text-xs font-mono surface-elevated text-zinc-300 cursor-pointer">100Base-T</button>
+              <button onclick="decodeEthernet('10GBase-T')" class="eth-btn px-2.5 py-1.5 rounded-lg text-xs font-mono surface-elevated text-zinc-300 cursor-pointer">10GBase-T</button>
+              <button onclick="decodeEthernet('1000Base-SX')" class="eth-btn px-2.5 py-1.5 rounded-lg text-xs font-mono surface-elevated text-zinc-300 cursor-pointer">1000Base-SX/LX</button>
+              <button onclick="decodeEthernet('1000Base-T1')" class="eth-btn px-2.5 py-1.5 rounded-lg text-xs font-mono surface-elevated text-zinc-300 cursor-pointer">1000Base-T1</button>
+              <button onclick="decodeEthernet('40GBase-LR4')" class="eth-btn px-2.5 py-1.5 rounded-lg text-xs font-mono surface-elevated text-zinc-300 cursor-pointer">40GBase-LR4</button>
+              <button onclick="decodeEthernet('10Base2')" class="eth-btn px-2.5 py-1.5 rounded-lg text-xs font-mono surface-elevated text-zinc-300 cursor-pointer">10Base2 / 5</button>
+            </div>
+
+            <div id="eth-decoder-output" class="p-4 rounded-xl bg-black/50 border space-y-2.5" style="border-color: var(--border-subtle);"></div>
+          </div>
+          <div class="mt-3 text-[11px] text-zinc-400">
+            💡 Merkhilfe: <strong class="text-white">Zahl</strong> = Datenrate • <strong class="text-white">Base</strong> = Basisband (keine Trägerfrequenz) • <strong class="text-white">Suffix</strong> = Medium/Kodierung.
+          </div>
+        </div>
+
+        <!-- Permanent Link vs. Channel Link & Kleinfeld OHG Checker -->
+        <div class="surface-card rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-accent-sec-soft">LS2j • Längen &amp; Praxis-Check</span>
+            <h3 class="text-base sm:text-lg font-bold text-white mt-2">Permanent Link vs. Channel Link Rechner</h3>
+            <p class="text-xs text-zinc-400 mb-3">Prüfe Längen (z. B. Kleinfeld-Maschinenbau OHG: 135 m zwischen Gebäuden):</p>
+
+            <div class="grid grid-cols-3 gap-2 mb-3">
+              <div>
+                <label class="block text-[11px] text-zinc-400 mb-1">Switch ↔ Patchfeld</label>
+                <input id="link-patch1" type="number" value="3" min="0" max="50" oninput="checkLinkLengths()" class="w-full px-2.5 py-1.5 rounded-lg surface-elevated text-xs font-mono text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-zinc-400 mb-1">Verlegekabel (Fest)</label>
+                <input id="link-perm" type="number" value="85" min="1" max="500" oninput="checkLinkLengths()" class="w-full px-2.5 py-1.5 rounded-lg surface-elevated text-xs font-mono text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-zinc-400 mb-1">Dose (TA) ↔ PC</label>
+                <input id="link-patch2" type="number" value="5" min="0" max="50" oninput="checkLinkLengths()" class="w-full px-2.5 py-1.5 rounded-lg surface-elevated text-xs font-mono text-white" />
+              </div>
+            </div>
+
+            <div class="flex gap-2 mb-3">
+              <button onclick="setLinkPreset(3, 85, 5)" class="px-2.5 py-1 rounded-lg text-[11px] surface-elevated text-zinc-300 hover:text-white cursor-pointer">Standard Büro (93 m)</button>
+              <button onclick="setLinkPreset(5, 135, 5)" class="px-2.5 py-1 rounded-lg text-[11px] surface-elevated text-amber-400 hover:text-amber-300 cursor-pointer">Kleinfeld OHG (135 m)</button>
+            </div>
+
+            <div id="link-check-output" class="p-3.5 rounded-xl bg-black/50 border text-xs space-y-1.5" style="border-color: var(--border-subtle);"></div>
+          </div>
+          <div class="mt-3 text-[11px] text-zinc-400">
+            📏 <strong class="text-white">Permanent Link:</strong> max. 90 m (Patchfeld ↔ Dose TA) • <strong class="text-white">Channel Link:</strong> max. 100 m (Switch ↔ Endgerät).
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 2: VLAN RAUM 003 SIMULATOR -->
+      <div class="surface-card rounded-2xl p-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+          <div>
+            <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-accent-soft">LS2g • IEEE 802.1Q</span>
+            <h3 class="text-base sm:text-lg font-bold text-white mt-1">VLAN-Simulator: Raum 003 → Serverraum</h3>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="simulateVlan('verwaltung')" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 cursor-pointer">▶ Verwaltung (VLAN 10)</button>
+            <button onclick="simulateVlan('schulnetz')" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-accent-soft hover:opacity-90 cursor-pointer">▶ Schulnetz (VLAN 20)</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 items-center p-3.5 rounded-xl bg-black/50 border" style="border-color: var(--border-subtle);">
+          <div class="space-y-2">
+            <div class="text-[11px] font-mono text-zinc-400">Access-Ports (UNTAGGED)</div>
+            <div id="vlan-pc-verw" class="p-3 rounded-xl surface-elevated border text-xs transition"><strong class="text-amber-400">💻 PC1 Verwaltung</strong> • 1518 B (ohne Tag)</div>
+            <div id="vlan-pc-schule" class="p-3 rounded-xl surface-elevated border text-xs transition"><strong class="text-accent">💻 PC1 Schulnetz</strong> • 1518 B (ohne Tag)</div>
+          </div>
+
+          <div class="flex flex-col items-center justify-center p-3 rounded-xl border border-dashed text-center" style="border-color: var(--border-strong);">
+            <div class="text-[11px] font-mono text-zinc-400 mb-1">Switch 1 (+4 B Tag) ➔ Switch 2 (-4 B Tag)</div>
+            <div id="vlan-trunk-pipe" class="w-full py-2.5 px-3 rounded-lg bg-zinc-900 border border-zinc-700">
+              <div class="text-xs font-mono font-bold text-accent">TRUNK-PORT (TAGGED • 1522 B)</div>
+              <div id="vlan-trunk-status" class="text-[11px] text-zinc-400 mt-0.5">Klicke oben auf ein Netz...</div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="text-[11px] font-mono text-zinc-400">Access-Ports (UNTAGGED)</div>
+            <div id="vlan-srv-verw" class="p-3 rounded-xl surface-elevated border text-xs transition"><strong class="text-amber-400">🖥️ Server Verwaltung</strong> • empfängt untagged</div>
+            <div id="vlan-srv-schule" class="p-3 rounded-xl surface-elevated border text-xs transition"><strong class="text-accent">🖥️ Server Schulnetz</strong> • empfängt untagged</div>
+          </div>
+        </div>
+        <div id="vlan-explanation-box" class="mt-3 text-xs text-zinc-300">
+          💡 <strong class="text-white">4.094 VLANs:</strong> 12 Bit VLAN-ID = 2¹² = 4.096 Werte (0–4095) minus ID 0 (Priorisierung) &amp; ID 4095 (reserviert).
+        </div>
+      </div>
+
+      <!-- ROW 3: VPN INSPEKTOR & DATENRATEN-RECHNER -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- VPN -->
+        <div class="surface-card rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-accent-sec-soft">LS2h/i • VPN-Paket &amp; Typen</span>
+            <h3 class="text-base sm:text-lg font-bold text-white mt-1 mb-3">VPN-Paketaufbau &amp; Architekturen</h3>
+            <div class="space-y-2 mb-3">
+              <button onclick="inspectVpnPart('outer')" class="w-full text-left p-2.5 rounded-xl border border-sky-500/40 bg-sky-500/10 text-xs cursor-pointer">
+                <strong class="text-sky-400">1. Äußeres IP-Paket:</strong> Öffentliche Quell- &amp; Ziel-IP der VPN-Endpunkte
+              </button>
+              <div class="grid grid-cols-3 gap-2">
+                <button onclick="inspectVpnPart('header')" class="text-left p-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs cursor-pointer">
+                  <strong class="text-amber-400">2. VPN-Header</strong>
+                </button>
+                <button onclick="inspectVpnPart('inner')" class="text-left p-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-xs cursor-pointer">
+                  <strong class="text-emerald-400">3. Innerer IP-Hdr 🔒</strong>
+                </button>
+                <button onclick="inspectVpnPart('payload')" class="text-left p-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-xs cursor-pointer">
+                  <strong class="text-emerald-400">4. Nutzdaten 🔒</strong>
+                </button>
+              </div>
+            </div>
+            <div id="vpn-inspector-detail" class="p-3 rounded-xl surface-elevated text-xs text-zinc-300">Klicke auf einen Paket-Baustein für Details.</div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t text-xs space-y-1 text-zinc-300" style="border-color: var(--border-subtle);">
+            <div>• <strong>End-to-Site (Remote Access):</strong> Homeoffice-Client (SW) → Firmen-Gateway.</div>
+            <div>• <strong>Site-to-Site:</strong> Standort A ↔ Standort B über zwei Gateways (<em>Terminierung</em>).</div>
+            <div>• <strong>Host-to-Host:</strong> PC ↔ PC (z. B. TeamViewer VPN, Gaming-PCs).</div>
+          </div>
+        </div>
+
+        <!-- Data Rate Calculator -->
+        <div class="surface-card rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <span class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-accent-soft">LS1 • t = D / C (1 Byte = 8 Bit)</span>
+            <h3 class="text-base sm:text-lg font-bold text-white mt-1 mb-3">Übertragungszeit-Rechner</h3>
+            <div class="grid grid-cols-2 gap-2.5 mb-3">
+              <div>
+                <label class="block text-[11px] text-zinc-400 mb-1">Datenmenge (D)</label>
+                <input id="calc-size" type="number" value="1" step="any" class="w-full px-3 py-1.5 rounded-lg surface-elevated text-xs font-mono text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-zinc-400 mb-1">Einheit (D)</label>
+                <select id="calc-size-unit" class="w-full px-2.5 py-1.5 rounded-lg surface-elevated text-xs text-white">
+                  <option value="GB" selected>GB (10⁹ Byte)</option>
+                  <option value="MB">MB (10⁶ Byte)</option>
+                  <option value="TB">TB (10¹² Byte)</option>
+                  <option value="GiB">GiB (2³⁰ Byte)</option>
+                  <option value="MiB">MiB (2²⁰ Byte)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-zinc-400 mb-1">Datenrate (C)</label>
+                <input id="calc-rate" type="number" value="50" step="any" class="w-full px-3 py-1.5 rounded-lg surface-elevated text-xs font-mono text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-zinc-400 mb-1">Einheit (C)</label>
+                <select id="calc-rate-unit" class="w-full px-2.5 py-1.5 rounded-lg surface-elevated text-xs text-white">
+                  <option value="Mbit" selected>Mbit/s (10⁶ Bit/s)</option>
+                  <option value="Gbit">Gbit/s (10⁹ Bit/s)</option>
+                  <option value="Kbit">Kbit/s (10³ Bit/s)</option>
+                  <option value="MB">MB/s (10⁶ Byte/s)</option>
+                </select>
+              </div>
+            </div>
+            <button onclick="calculateTransferTime()" class="w-full py-2 rounded-xl text-xs font-semibold bg-accent-soft cursor-pointer">Berechnen</button>
+          </div>
+          <div id="calc-result" class="mt-3 p-3 rounded-xl surface-elevated font-mono text-xs text-zinc-200">
+            1 GB / 50 Mbit/s = (8·10⁹ Bit) / (50·10⁶ Bit/s) = <strong class="text-accent">160 s</strong>
+          </div>
+        </div>
+      </div>
+    
+    </section>
+
+  </main>
+
+  <footer class="border-t py-5 mt-10 text-center text-xs text-zinc-500" style="border-color: var(--border-subtle);">
+    Universeller Lern-Hub • Word (.docx) &amp; PDF (.pdf) zu Lernplan, Spickzettel, Karteikarten &amp; Probearbeit
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- JAVASCRIPT                                                              -->
+  <!-- ======================================================================= -->
+  <script>
+    // -------------------------------------------------------------------------
+    // 0. HILFSFUNKTIONEN & TOAST
+    // -------------------------------------------------------------------------
+    function escHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-50 max-w-md px-4 py-3 rounded-2xl text-xs sm:text-sm shadow-2xl border ${
+        isError ? 'bg-rose-950/95 border-rose-500 text-rose-100' : 'surface-elevated border-accent text-white'
+      }`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 4200);
+    }
+
+    function defaultExamDateStr(daysAhead = 14) {
+      const d = new Date();
+      d.setDate(d.getDate() + daysAhead);
+      return d.toISOString().split('T')[0];
+    }
+
+    function formatDateDE(dateStr) {
+      if (!dateStr) return '';
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return dateStr;
+      return `${parts[2]}.${parts[1]}.${parts[0]}`;
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. LIVE COLOR CUSTOMIZER
+    // -------------------------------------------------------------------------
+    const defaultTheme = { primary: '#00e5ff', secondary: '#8b5cf6', bgBase: '#050505', bgSurface: '#0d0d10', bgElevated: '#15151a' };
+
+    function hexToRgb(hex) {
+      const n = parseInt(hex.replace('#', ''), 16);
+      return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+    }
+
+    function shadeHex(hex, percent) {
+      let num = parseInt(hex.replace('#', ''), 16);
+      let r = Math.min(255, Math.max(0, (num >> 16) + percent));
+      let g = Math.min(255, Math.max(0, ((num >> 8) & 0x00FF) + percent));
+      let b = Math.min(255, Math.max(0, (num & 0x0000FF) + percent));
+      return '#' + (0x1000000 + (r << 16) + (g << 8) + b).toString(16).slice(1);
+    }
+
+    function applyTheme(t) {
+      const r = document.documentElement;
+      r.style.setProperty('--accent-primary', t.primary);
+      r.style.setProperty('--accent-secondary', t.secondary);
+      r.style.setProperty('--accent-primary-rgb', hexToRgb(t.primary));
+      r.style.setProperty('--accent-secondary-rgb', hexToRgb(t.secondary));
+      r.style.setProperty('--bg-base', t.bgBase);
+      r.style.setProperty('--bg-surface', t.bgSurface || shadeHex(t.bgBase, 9));
+      r.style.setProperty('--bg-elevated', t.bgElevated || shadeHex(t.bgBase, 16));
+
+      document.getElementById('picker-primary').value = t.primary;
+      document.getElementById('picker-secondary').value = t.secondary;
+      document.getElementById('picker-bg').value = t.bgBase;
+      document.getElementById('primary-hex-label').textContent = t.primary;
+      document.getElementById('secondary-hex-label').textContent = t.secondary;
+      document.getElementById('bg-hex-label').textContent = t.bgBase;
+      localStorage.setItem('lf3_custom_theme', JSON.stringify(t));
+    }
+
+    let currentTheme = { ...defaultTheme };
+    try {
+      const s = localStorage.getItem('lf3_custom_theme');
+      if (s) currentTheme = { ...defaultTheme, ...JSON.parse(s) };
+    } catch (e) {}
+    applyTheme(currentTheme);
+
+    const customizerPanel = document.getElementById('customizer-panel');
+    document.getElementById('toggle-customizer-btn').onclick = () => customizerPanel.classList.toggle('hidden');
+    document.getElementById('close-customizer-btn').onclick = () => customizerPanel.classList.add('hidden');
+    document.getElementById('picker-primary').oninput = (e) => { currentTheme.primary = e.target.value; applyTheme(currentTheme); };
+    document.getElementById('picker-secondary').oninput = (e) => { currentTheme.secondary = e.target.value; applyTheme(currentTheme); };
+    document.getElementById('picker-bg').oninput = (e) => {
+      currentTheme.bgBase = e.target.value;
+      currentTheme.bgSurface = shadeHex(e.target.value, 9);
+      currentTheme.bgElevated = shadeHex(e.target.value, 16);
+      applyTheme(currentTheme);
+    };
+    document.querySelectorAll('.preset-btn').forEach(b => b.onclick = () => {
+      currentTheme.primary = b.dataset.primary;
+      currentTheme.secondary = b.dataset.secondary;
+      applyTheme(currentTheme);
+    });
+    document.querySelectorAll('.bg-preset-btn').forEach(b => b.onclick = () => {
+      currentTheme.bgBase = b.dataset.bg;
+      currentTheme.bgSurface = b.dataset.surface;
+      currentTheme.bgElevated = b.dataset.elevated;
+      applyTheme(currentTheme);
+    });
+    document.getElementById('reset-theme-btn').onclick = () => { currentTheme = { ...defaultTheme }; applyTheme(currentTheme); };
+
+    // -------------------------------------------------------------------------
+    // 2. NAVIGATION TABS
+    // -------------------------------------------------------------------------
+    function activateTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const active = b.dataset.tab === tabName;
+        b.classList.toggle('active-tab', active);
+        b.classList.toggle('bg-accent-soft', active);
+        b.classList.toggle('text-zinc-400', !active);
+      });
+      document.querySelectorAll('.tab-content').forEach(s => s.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tabName}`);
+      if (target) target.classList.remove('hidden');
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => activateTab(btn.dataset.tab);
+    });
+    activateTab('upload');
+
+    // -------------------------------------------------------------------------
+    // 3. ORIGINAL LF3-PRESET DATEN (VOLLSTÄNDIG ERHALTEN)
+    // -------------------------------------------------------------------------
+    const LF3_MODULES = [
+      {
+        id: 'mod_struk',
+        badge: 'LS2j • NEU',
+        title: 'Strukturierte Verkabelung (UGV), CAT-Klassen & Ethernet-Standards',
+        tagline: '3 Ebenen (SV/GV/EV), Permanent/Channel Link (90m/100m), Kleinfeld OHG, CAT 5–8 & 1000Base-T',
+        checklist: [
+          '3 Ebenen (Primär, Sekundär, Tertiär) + SV, GV, EV, TA & Sammelpunkt (SP) erklären',
+          'Permanent Link (max. 90 m) vs. Channel Link (max. 100 m) & Kleinfeld OHG (135 m → LWL) lösen',
+          'CAT 5 bis CAT 8 (Frequenz, Klasse, Datenrate) & Regel vom „schwächsten Glied“ anwenden',
+          '1000Base-T (1000 Mbit/s, Basisband, Twisted Pair) & Beschriftung (A-III.2-3.11) erklären'
+        ],
+        html: `
+          <!-- Top: Kurzdefinition + SVG -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 mb-3 text-xs">
+            <div class="lg:col-span-5 p-3.5 rounded-xl bg-black/50 border space-y-2" style="border-color: var(--border-subtle);">
+              <div class="font-bold text-white">Strukturierte Verkabelung (UGV) – Kurz &amp; Knapp</div>
+              <ul class="space-y-1 text-zinc-300">
+                <li>• <strong>Ziel:</strong> Einheitliche, <em>dienstneutrale</em> Gebäudeverkabelung (Telefon, Daten, TV über ein Netz) statt „Wildwuchs“.</li>
+                <li>• <strong>Normen:</strong> EU: <code class="text-accent">EN 50173</code> • Int.: <code class="text-accent">ISO/IEC 11801</code> • US: <code class="text-accent">TIA 568A/B</code>.</li>
+                <li>• <strong>Passiv:</strong> Beschreibt nur Kabel, Dosen, Patchpanels &amp; Verteilerschränke (19 Zoll) – <em>ohne</em> aktive Switches/Router!</li>
+                <li>• <strong>Topologie:</strong> <em>Erweiterter Stern</em> über 3 Ebenen. Mit Querverbindungen zur Ausfallsicherung = <em>unvollständige Masche</em>.</li>
+              </ul>
+            </div>
+
+            <div class="lg:col-span-7 p-3.5 rounded-xl bg-black/50 border flex flex-col justify-between" style="border-color: var(--border-subtle);">
+              <div class="text-[11px] font-mono text-zinc-400 mb-1">Hierarchie &amp; Fallbeispiel Kleinfeld-Maschinenbau OHG (135 m Abstand, 3 Etagen à 30 Ports):</div>
+              <svg viewBox="0 0 540 135" class="w-full h-32">
+                <!-- SV -->
+                <rect x="10" y="45" width="76" height="44" rx="8" fill="rgba(244,63,94,0.15)" stroke="#f43f5e" stroke-width="1.5"/>
+                <text x="48" y="64" text-anchor="middle" fill="#fda4af" font-size="11" font-weight="bold" font-family="monospace">SV</text>
+                <text x="48" y="78" text-anchor="middle" fill="#a1a1aa" font-size="8.5">Standortvert.</text>
+                <!-- Primär LWL -->
+                <line x1="86" y1="67" x2="185" y2="67" stroke="#f43f5e" stroke-width="2.2"/>
+                <text x="135" y="55" text-anchor="middle" fill="#fda4af" font-size="9" font-weight="bold">1. Primär (135 m)</text>
+                <text x="135" y="80" text-anchor="middle" fill="#e4e4e7" font-size="8.5">LWL (Glasfaser!)</text>
+                <!-- GV -->
+                <rect x="185" y="45" width="84" height="44" rx="8" fill="rgba(16,185,129,0.15)" stroke="#10b981" stroke-width="1.5"/>
+                <text x="227" y="64" text-anchor="middle" fill="#6ee7b7" font-size="11" font-weight="bold" font-family="monospace">GV (Neubau)</text>
+                <text x="227" y="78" text-anchor="middle" fill="#a1a1aa" font-size="8.5">Gebäudevert.</text>
+                <!-- Sekundär -->
+                <line x1="269" y1="57" x2="345" y2="25" stroke="#10b981" stroke-width="1.8"/>
+                <line x1="269" y1="67" x2="345" y2="67" stroke="#10b981" stroke-width="1.8"/>
+                <line x1="269" y1="77" x2="345" y2="109" stroke="#10b981" stroke-width="1.8"/>
+                <text x="304" y="18" text-anchor="middle" fill="#6ee7b7" font-size="8.5">2. Sekundär</text>
+                <!-- EV 1-3 -->
+                <rect x="345" y="10" width="85" height="28" rx="6" fill="rgba(0,229,255,0.12)" stroke="var(--accent-primary)" stroke-width="1.3"/>
+                <text x="387" y="28" text-anchor="middle" fill="#fff" font-size="9.5" font-family="monospace">EV 3 (30 Ports)</text>
+                <rect x="345" y="53" width="85" height="28" rx="6" fill="rgba(0,229,255,0.12)" stroke="var(--accent-primary)" stroke-width="1.3"/>
+                <text x="387" y="71" text-anchor="middle" fill="#fff" font-size="9.5" font-family="monospace">EV 2 (30 Ports)</text>
+                <rect x="345" y="96" width="85" height="28" rx="6" fill="rgba(0,229,255,0.12)" stroke="var(--accent-primary)" stroke-width="1.3"/>
+                <text x="387" y="114" text-anchor="middle" fill="#fff" font-size="9.5" font-family="monospace">EV 1 (30 Ports)</text>
+                <!-- Tertiär -->
+                <line x1="430" y1="24" x2="475" y2="24" stroke="var(--accent-primary)" stroke-width="1.6"/>
+                <line x1="430" y1="67" x2="475" y2="67" stroke="var(--accent-primary)" stroke-width="1.6"/>
+                <line x1="430" y1="110" x2="475" y2="110" stroke="var(--accent-primary)" stroke-width="1.6"/>
+                <text x="452" y="15" text-anchor="middle" fill="var(--accent-primary)" font-size="8.5">3. Tertiär</text>
+                <!-- TA -->
+                <rect x="475" y="13" width="52" height="22" rx="4" fill="#18181b" stroke="#52525b"/>
+                <text x="501" y="27" text-anchor="middle" fill="#e4e4e7" font-size="9" font-family="monospace">TA (30x)</text>
+                <rect x="475" y="56" width="52" height="22" rx="4" fill="#18181b" stroke="#52525b"/>
+                <text x="501" y="70" text-anchor="middle" fill="#e4e4e7" font-size="9" font-family="monospace">TA (30x)</text>
+                <rect x="475" y="99" width="52" height="22" rx="4" fill="#18181b" stroke="#52525b"/>
+                <text x="501" y="113" text-anchor="middle" fill="#e4e4e7" font-size="9" font-family="monospace">SP → TA</text>
+              </svg>
+            </div>
+          </div>
+
+          <!-- 3 Ebenen kompakt -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 mb-3 text-xs">
+            <div class="p-3 rounded-xl surface-elevated border-l-2 border-rose-500">
+              <div class="font-bold text-rose-400">1. Primärverkabelung (Flächenbereich)</div>
+              <p class="text-zinc-300 mt-1"><strong>SV → GV</strong> (zwischen Gebäuden). Medium: fast immer <strong>LWL</strong> (große Distanzen, hohe Datenrate, Blitzschutz).</p>
+            </div>
+            <div class="p-3 rounded-xl surface-elevated border-l-2 border-emerald-500">
+              <div class="font-bold text-emerald-400">2. Sekundärverkabelung (Steigleitungsbereich)</div>
+              <p class="text-zinc-300 mt-1"><strong>GV → EV</strong> (vertikal durch Stockwerke). Medium: <strong>LWL oder Kupfer</strong>.</p>
+            </div>
+            <div class="p-3 rounded-xl surface-elevated border-l-2" style="border-left-color: var(--accent-primary);">
+              <div class="font-bold text-accent">3. Tertiärverkabelung (Horizontalbereich)</div>
+              <p class="text-zinc-300 mt-1"><strong>EV → TA</strong> (Wanddose/Bodentank). Meist <strong>Kupfer</strong> (Ausnahme: <em>FTTD</em>). Faustregel: <strong>1 EV pro 1.000 m²</strong>. Ausnahme: <strong>Sammelpunkt (SP)</strong> auf Ebene 3 (z. B. Schulungsraum).</p>
+            </div>
+          </div>
+
+          <!-- Permanent/Channel Link + Doku + CAT-Kette -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-black/50 border space-y-1.5" style="border-color: var(--border-subtle);">
+              <div class="font-bold text-white">Links, Dokumentation &amp; Prüfungsfallen</div>
+              <ul class="space-y-1 text-zinc-300">
+                <li>• <strong>Permanent Link (max. 90 m):</strong> Festverlegte Strecke vom <em>Verteiler-Patchfeld bis zur Dose (TA)</em>.</li>
+                <li>• <strong>Channel Link (max. 100 m):</strong> Gesamtstrecke <em>Switch bis Endgerät</em> (inkl. max. 10 m Patchkabel).</li>
+                <li>• <strong>Beschriftung <code class="text-accent">A-III.2-3.11</code>:</strong> Gebäude A • 3. Stock • Verteiler 2 • Patchfeld 3 • Steckplatz 11 (EG = 0!).</li>
+                <li>• <strong>Dokumentation:</strong> Gehört dem <em>Kunden</em>, liegt als Grundrissplan + Portliste im Verteiler und wird nach Änderungen aktualisiert.</li>
+                <li>• <strong>Schwächstes Glied:</strong> Patchfeld CAT 5 + Kabel CAT 6 + Dose CAT 7 = insgesamt nur <strong>CAT 5</strong>! Fehlerhaftes Patchen/Knicke senken die Datenrate massiv.</li>
+              </ul>
+            </div>
+
+            <!-- CAT Table -->
+            <div class="p-3.5 rounded-xl bg-black/50 border overflow-x-auto" style="border-color: var(--border-subtle);">
+              <div class="font-bold text-white mb-1.5">Netzwerkkategorien &amp; Verkabelungsklassen (ISO/IEC)</div>
+              <table class="w-full text-[11px] font-mono text-left">
+                <thead>
+                  <tr class="text-zinc-400 border-b" style="border-color: var(--border-subtle);">
+                    <th class="py-1">Kategorie</th>
+                    <th class="py-1">Frequenz</th>
+                    <th class="py-1">Klasse</th>
+                    <th class="py-1">Datenrate / Einsatz</th>
+                  </tr>
+                </thead>
+                <tbody class="text-zinc-300 divide-y divide-zinc-800/70">
+                  <tr><td class="py-1 text-white">CAT 5</td><td>100 MHz</td><td>Klasse D</td><td>100 Mbit/s (Fast Ethernet)</td></tr>
+                  <tr><td class="py-1 text-white">CAT 5e</td><td>100 MHz</td><td>Klasse D</td><td>1 Gbit/s (1000Base-T)</td></tr>
+                  <tr><td class="py-1 text-accent">CAT 6</td><td>250 MHz</td><td>Klasse E</td><td>bis 10 Gbit/s (kurze Distanz)</td></tr>
+                  <tr><td class="py-1 text-accent">CAT 6<sub>A</sub></td><td>500 MHz</td><td>Klasse E<sub>A</sub></td><td>10 Gbit/s (10GBase-T bis 100m)</td></tr>
+                  <tr><td class="py-1 text-white">CAT 7 / 7<sub>A</sub></td><td>600 / 1000 MHz</td><td>F / F<sub>A</sub></td><td>Multimedia / 10+ Gbit/s</td></tr>
+                  <tr><td class="py-1 text-accent-sec">CAT 8</td><td>2000 MHz</td><td>Klasse G</td><td>25GBase-T &amp; 40GBase-T (RZ)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 1000Base-T Quick Box -->
+          <div class="p-3 rounded-xl surface-elevated text-xs flex flex-wrap items-center justify-between gap-2">
+            <div><strong class="text-accent font-mono">1000Base-T:</strong> <span class="text-zinc-300"><strong>1000</strong> = 1000 Mbit/s (1 Gbit/s) • <strong>Base</strong> = Basisband (ohne Trägerfrequenz) • <strong>T</strong> = Twisted Pair (ab CAT 5e, max. 100 m)</span></div>
+            <span class="text-[11px] font-mono text-zinc-400">T1 = 1 Adernpaar (Kfz / Smart Home)</span>
+          </div>
+        `
+      },
+      {
+        id: 'mod_vlan',
+        badge: 'LS2g',
+        title: 'VLAN (Virtual Local Area Network • IEEE 802.1Q)',
+        tagline: 'Logische Trennung auf Layer 2, 4.094 VLANs (12 Bit), Tagged (Trunk) vs. Untagged (Access)',
+        checklist: [
+          'Herleiten: 12 Bit = 4.096 Werte minus ID 0 (Priorisierung) & ID 4095 (reserviert) = 4.094 nutzbare VLANs',
+          'Untagged Frames (Access-Ports PC ↔ Switch) vs. Tagged Frames (Trunk-Ports Switch ↔ Switch) zuordnen',
+          'Frame-Vergrößerung um 4 Byte (von 1518 Byte auf 1522 Byte) kennen'
+        ],
+        html: `
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+            <div class="p-3.5 rounded-xl surface-elevated">
+              <div class="font-bold text-accent mb-1">Zweck &amp; Layer 2</div>
+              <ul class="space-y-1 text-zinc-300">
+                <li>• Logische Trennung von Abteilungen (z. B. Verwaltung vs. Schulnetz) auf <strong>einem</strong> Switch/Kabel.</li>
+                <li>• Kein Zugriff zwischen verschiedenen VLANs ohne Router.</li>
+                <li>• Spart doppelte Kabel &amp; Router-Ports.</li>
+              </ul>
+            </div>
+            <div class="p-3.5 rounded-xl surface-elevated">
+              <div class="font-bold text-accent mb-1">Max. 4.094 VLANs (802.1Q)</div>
+              <ul class="space-y-1 text-zinc-300">
+                <li>• VLAN-Tag = <strong>+4 Byte</strong> (Ethernet-Frame: 1518 → <strong>1522 Byte</strong>).</li>
+                <li>• VLAN-ID = <strong>12 Bit</strong> → 2¹² = 4.096 Werte (0–4095).</li>
+                <li>• ID 0 (Priorisierung) &amp; 4095 (reserviert) weg → <strong>4.094 VLANs</strong> (1–4094).</li>
+              </ul>
+            </div>
+            <div class="p-3.5 rounded-xl surface-elevated">
+              <div class="font-bold text-accent mb-1">Tagged vs. Untagged</div>
+              <ul class="space-y-1 text-zinc-300">
+                <li>• <strong>Untagged (ohne Tag):</strong> Access-Ports zwischen Endgerät (PC/Server) und Switch.</li>
+                <li>• <strong>Tagged (mit Tag):</strong> Trunk-Ports (Uplinks) zwischen zwei Switches oder Switch ↔ Router.</li>
+              </ul>
+            </div>
+          </div>
+        `
+      },
+      {
+        id: 'mod_vpn',
+        badge: 'LS2h/i',
+        title: 'VPN (Virtual Private Network) & IP-Tunneling',
+        tagline: 'VPN ≠ Tunneling, 4 Paket-Teile, End-to-Site vs. Site-to-Site vs. Host-to-Host',
+        checklist: [
+          'Unterschied zwischen VPN (Tunneling + Verschlüsselung + Authentifizierung) und reinem Tunneling erklären',
+          'Die 4 Teile des gekapselten VPN-Pakets (Äußeres IP, VPN-Header, verschlüsselter innerer IP-Header + Nutzdaten) benennen',
+          'End-to-Site (Homeoffice), Site-to-Site (Standorte, Terminierung) & Host-to-Host unterscheiden'
+        ],
+        html: `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-black/50 border space-y-1.5" style="border-color: var(--border-subtle);">
+              <div class="font-bold text-white">Prinzip &amp; Paketaufbau</div>
+              <ul class="space-y-1 text-zinc-300">
+                <li>• <strong>Virtual:</strong> Virtueller Tunnel • <strong>Private:</strong> Verschlüsselt &amp; authentifiziert • <strong>Network:</strong> Internet als Transportmedium.</li>
+                <li>• <strong>Tunneling ≠ VPN:</strong> Tunneling ist nur das Einkapseln (IP-in-IP); VPN ergänzt Verschlüsselung &amp; Integritätsschutz.</li>
+                <li>• <strong>Unverschlüsselt außen:</strong> 1. Äußeres IP-Paket (öffentliche Endpunkt-IPs) + 2. VPN-Header.</li>
+                <li>• <strong>Verschlüsselt innen 🔒:</strong> 3. Innerer IP-Header (private LAN-IPs) + 4. Nutzdaten (z. B. HTTP).</li>
+              </ul>
+            </div>
+            <div class="p-3.5 rounded-xl bg-black/50 border space-y-1.5" style="border-color: var(--border-subtle);">
+              <div class="font-bold text-white">Die 3 VPN-Typen</div>
+              <ul class="space-y-1.5 text-zinc-300">
+                <li>• <strong>End-to-Site (Remote Access):</strong> Einzelner Homeoffice-PC (VPN-Client-SW + User/PW) → Firmen-VPN-Gateway (bekommt interne Firmen-IP).</li>
+                <li>• <strong>Site-to-Site:</strong> Zwei Firmenstandorte über zwei VPN-Gateways. Am Gateway wird der Tunnel <em>terminiert</em> (entschlüsselt).</li>
+                <li>• <strong>Host-to-Host (End-to-End):</strong> PC ↔ PC (z. B. TeamViewer VPN, Gaming-PCs).</li>
+              </ul>
+            </div>
+          </div>
+        `
+      },
+      {
+        id: 'mod_cloud',
+        badge: 'LS2e',
+        title: 'Netzbereiche (PAN–GAN), Vermittlung & Cloud / Fog / Edge',
+        tagline: 'Private vs. Öffentliche Netze, Leitungs- vs. Paketvermittlung, Intranet, IaaS/PaaS/SaaS, Edge-Latenz',
+        checklist: [
+          'Private Netze (PAN, LAN, WLAN, VLAN, VPN, SAN) vs. Öffentliche Netze (MAN, WAN, LPWAN, GAN) trennen',
+          'Leitungsvermittlung (exklusive Leitung, PSTN/POTS) vs. Paketvermittlung (Internet) & Internet vs. Intranet erklären',
+          'Public/Private/Hybrid/Community Cloud, IaaS/PaaS/SaaS & Fog/Edge Computing (Latenz!) abgrenzen'
+        ],
+        html: `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-black/50 border space-y-1.5" style="border-color: var(--border-subtle);">
+              <div class="font-bold text-white">Netzbereiche &amp; Vermittlung</div>
+              <ul class="space-y-1 text-zinc-300">
+                <li>• <strong>Privat (Private IPs):</strong> PAN (Bluetooth/NFC), LAN, WLAN, VLAN, VPN, SAN (Storage im RZ).</li>
+                <li>• <strong>Öffentlich (Öffentliche IPs, ISP/Carrier):</strong> MAN (Stadt), WAN (DSL/Glasfaser), LPWAN (IoT-Funk), GAN (Internet).</li>
+                <li>• <strong>Leitungsvermittelt:</strong> Exklusive Leitung während Gespräch (altes Telefonnetz <em>PSTN/POTS</em>) vs. <strong>Paketvermittelt</strong> (Internet).</li>
+                <li>• <strong>Intranet:</strong> Abgeschottetes Firmennetz (Browser-Oberfläche, geschützt durch Firewall/VPN).</li>
+              </ul>
+            </div>
+            <div class="p-3.5 rounded-xl bg-black/50 border space-y-1.5" style="border-color: var(--border-subtle);">
+              <div class="font-bold text-white">Cloud, Fog &amp; Edge Computing</div>
+              <ul class="space-y-1 text-zinc-300">
+                <li>• <strong>Liefermodelle:</strong> Public (Pay-As-You-Go), Private (On-Premises), Hybrid, Community Cloud.</li>
+                <li>• <strong>Dienste:</strong> <strong>IaaS</strong> (virt. Hardware/Netze) • <strong>PaaS</strong> (Entwicklerplattform) • <strong>SaaS</strong> (Software/Storage wie Office 365, Drive).</li>
+                <li>• <strong>Fog &amp; Edge:</strong> Sensoren (Temp., PIR-Bewegung, Licht) &amp; Aktoren bilden den <em>Fog</em>. <strong>Edge-Server</strong> am Netzrand senken <em>Latenzzeiten</em> (z. B. Radar im Auto).</li>
+              </ul>
+            </div>
+          </div>
+        `
+      },
+      {
+        id: 'mod_topo',
+        badge: 'LS2b–d',
+        title: 'Client-Server vs. P2P & Netzwerktopologien',
+        tagline: 'CS vs. P2P Tabelle, Physikalisch vs. Logisch, Stern, Erweiterter Stern, Mesh, Bus, Zelle',
+        checklist: [
+          'Vor- und Nachteile von Client-Server vs. Peer-to-Peer (gleichberechtigt, keine dedizierten Server) nennen',
+          'Physikalische Topologie (Raum/Rack/Kabel) vs. Logische Topologie (Ports/IP-Adressen) unterscheiden',
+          'Vorherrschende LAN-Topologie (Stern/Erweiterter Stern) & höchste Ausfallsicherheit (Mesh) begründen'
+        ],
+        html: `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-black/50 border space-y-1.5" style="border-color: var(--border-subtle);">
+              <div class="font-bold text-white">Client-Server vs. Peer-to-Peer (P2P)</div>
+              <ul class="space-y-1 text-zinc-300">
+                <li>• <strong>Client-Server (&gt;10 Geräte):</strong> Zentraler Server, einfache Rechte/Backups, hohe Sicherheit/Performance, aber teuer &amp; Single Point of Failure.</li>
+                <li>• <strong>Peer-to-Peer (bis ~10 Geräte):</strong> Jeder PC ist Client &amp; Server zugleich, günstig, kein zentraler Ausfallpunkt, aber keine zentrale Verwaltung (läuft auch über Switches/Internet).</li>
+              </ul>
+            </div>
+            <div class="p-3.5 rounded-xl bg-black/50 border space-y-1.5" style="border-color: var(--border-subtle);">
+              <div class="font-bold text-white">Topologien im Überblick</div>
+              <ul class="space-y-1 text-zinc-300">
+                <li>• <strong>Stern / Erweiterter Stern:</strong> Vorherrschend im LAN! Leichte Fehlersuche &amp; Erweiterung, Endgerätekabelbruch stört Rest nicht.</li>
+                <li>• <strong>Vermascht (Mesh):</strong> Höchste Ausfallsicherheit (viele Alternativrouten), Einsatz für Server/Storage.</li>
+                <li>• <strong>Bus (veraltet, nur Bestand):</strong> Fehlersuche extrem schwer • <strong>Zelle (WLAN/Funk):</strong> Fehlersuche nicht einfach • <strong>Ring:</strong> Im LAN unüblich.</li>
+                <li>• <strong>Physikalisch vs. Logisch:</strong> Standort/Racks/Kabel vs. Ports/Interfaces/IP-Adressplan.</li>
+              </ul>
+            </div>
+          </div>
+        `
+      },
+      {
+        id: 'mod_komp',
+        badge: 'LS1 & LS2a',
+        title: 'Komponenten, NIC/Port/Interface, Medien & Datenraten',
+        tagline: 'Host/Client/Server, 6 Switch/Router-Funktionen, NIC vs. Port vs. Interface, Bit/Byte, C = D/t',
+        checklist: [
+          'NIC (Netzwerkkarte), Physical Port (Buchse), Software-Port (App) und Router-Interface trennen',
+          'Die 6 Funktionen von Netzkopplungselementen & 3 physikalische Größen (elektrisch, Licht, Funk) aufzählen',
+          'Bandbreite vs. Datenrate & Dezimal (10³) vs. Binär (2¹⁰) + Formel t = D / C sicher anwenden'
+        ],
+        html: `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-black/50 border space-y-1.5" style="border-color: var(--border-subtle);">
+              <div class="font-bold text-white">Begriffe &amp; Netzkopplungselemente</div>
+              <ul class="space-y-1 text-zinc-300">
+                <li>• <strong>NIC:</strong> Netzwerkkarte (verbindet Endgerät physikalisch) • <strong>Port:</strong> Buchse (HW) / App-Nummer (SW) • <strong>Interface:</strong> Router-Port, der Netze verbindet.</li>
+                <li>• <strong>6 Funktionen (Switch/Router/FW):</strong> Signale regenerieren, Pfade speichern, Fehler melden, Alternativrouten wählen, nach Priorität sortieren, per Sicherheitsregel filtern.</li>
+                <li>• <strong>3 Größen:</strong> Elektrische Impulse (Kupfer), Lichtimpulse (LWL), Elektromagnetische Wellen (Funk).</li>
+              </ul>
+            </div>
+            <div class="p-3.5 rounded-xl bg-black/50 border space-y-1.5" style="border-color: var(--border-subtle);">
+              <div class="font-bold text-white">Dateneinheiten &amp; Datenübertragungsrate</div>
+              <ul class="space-y-1 text-zinc-300">
+                <li>• <strong>Bandbreite:</strong> Max. theoretische Kapazität vs. <strong>Datenrate (C):</strong> Realer Durchsatz (<code class="text-accent">C = D / t</code>; <code class="text-accent">t = D / C</code>).</li>
+                <li>• <strong>Einheiten:</strong> 1 Byte = 8 Bit • Nibble = 4 Bit • Word = 2 B • DWord = 4 B.</li>
+                <li>• <strong>Präfixe:</strong> Dezimal <code class="text-white">KB/MB/GB</code> = 10³ / 10⁶ / 10⁹ Byte • Binär IEC <code class="text-accent">KiB/MiB/GiB</code> = 2¹⁰ (1.024) / 2²⁰ / 2³⁰ Byte.</li>
+              </ul>
+            </div>
+          </div>
+        `
+      }
+    ];
+
+
+    const LF3_FLASHCARDS = [
+      // LS2j Strukturierte Verkabelung
+      { id: 1, cat: 'StrukVerk', q: 'Was versteht man unter „Strukturierter Verkabelung“ (UGV)?', a: 'Eine einheitliche, dienstneutrale Gebäudeverkabelung (EN 50173, ISO/IEC 11801, TIA 568A/B), über die Telefon, Daten und Multimedia gemeinsam laufen. Sie umfasst nur die passive Verkabelung (ohne Switches/Router).' },
+      { id: 2, cat: 'StrukVerk', q: 'Unterscheide Primär-, Sekundär- und Tertiärverkabelung!', a: '1. Primär (Fläche): SV → GV zwischen Gebäuden (meist LWL). 2. Sekundär (Vertikal/Steigleitung): GV → EV innerhalb eines Gebäudes (LWL/Kupfer). 3. Tertiär (Horizontal): EV → Dose TA (meist Kupfer, Ausnahme FTTD).' },
+      { id: 3, cat: 'StrukVerk', q: 'Grenze „Permanent Link“ und „Channel Link“ inkl. Maximallängen ab!', a: 'Permanent Link (max. 90 m) = festverlegte Strecke vom Verteiler-Patchfeld bis zur Anschlussdose (TA). Channel Link (max. 100 m) = gesamte Strecke vom Switch bis zum Endgerät (inkl. max. 10 m Patchkabel).' },
+      { id: 4, cat: 'StrukVerk', q: 'Welche Informationen stecken in der Kabelbezeichnung „CAT 6“?', a: 'Kategorie 6 nach ISO/IEC (Verkabelungsklasse E): geeignet für Frequenzen/Bandbreiten bis 250 MHz und Datenübertragungsraten bis zu 10 Gbit/s (über verdrillte Kupfer-Adernpaare).' },
+      { id: 5, cat: 'StrukVerk', q: 'Erläutere die Ethernet-Bezeichnung „1000Base-T“ im Detail!', a: '1000 = Datenrate 1.000 Mbit/s (1 Gbit/s) • Base = Basisbandübertragung (ohne Trägerfrequenz) • T = Twisted Pair (verdrillte Kupferkabel ab CAT 5e, max. 100 m Segmentlänge).' },
+      { id: 6, cat: 'StrukVerk', q: 'Welche Gesamt-Topologie ergibt eine strukturierte Verkabelung (mit und ohne Querverbindungen)?', a: 'Ohne Querverbindungen: Erweiterter Stern (Extended Star) über 3 Ebenen. Mit Querverbindungen zwischen Verteilern zur Ausfallsicherung: Unvollständige Masche (Incomplete Mesh).' },
+      { id: 7, cat: 'StrukVerk', q: 'Was passiert, wenn Patchfeld (CAT 5), Kabel (CAT 6) und Dose (CAT 7) kombiniert werden?', a: 'Es gilt die Regel vom schwächsten Glied in der Kette: Die gesamte Strecke erreicht nur die Leistung von CAT 5 / Klasse D (max. 100 MHz / 100 Mbit/s).' },
+      { id: 8, cat: 'StrukVerk', q: 'Wofür steht die Dosen-Beschriftung „A-III.2-3.11“?', a: 'Gebäude A • 3. Stock (III) • Stockwerksverteiler 2 • Patchfeld 3 • Steckplatz/Port 11. (Hinweis: Erdgeschoss wird mit 0 nummeriert).' },
+      // VLAN & VPN
+      { id: 9, cat: 'VLAN_VPN', q: 'In wie viele VLANs kann man ein Netzwerk aufteilen? (Begründung!)', a: 'Maximal 4.094 nutzbare VLANs. Nach IEEE 802.1Q ist die VLAN-ID 12 Bit lang (2¹² = 4.096 Werte: 0–4095). ID 0 (Priorisierung) und ID 4095 (reserviert) fallen weg → 4.094 VLANs.' },
+      { id: 10, cat: 'VLAN_VPN', q: 'Wo werden getaggte (tagged) und wo nicht getaggte (untagged) Frames übertragen?', a: 'Untagged = auf Access-Ports zwischen Endgeräten (PC/Server) und Switch. Tagged = auf Trunk-Ports (Uplinks) zwischen zwei Switches oder Switch ↔ VLAN-fähigem Router.' },
+      { id: 11, cat: 'VLAN_VPN', q: 'Wie groß ist ein VLAN-Tag und wie ändert sich der Ethernet-Frame?', a: 'Der IEEE 802.1Q Tag ist 4 Byte groß. Dadurch wächst der maximale Ethernet-Frame von 1518 Byte auf 1522 Byte.' },
+      { id: 12, cat: 'VLAN_VPN', q: 'Sind VPN und Tunneling zwei Begriffe für dieselbe Technik?', a: 'Nein! Tunneling ist nur die Basistechnik (Kapselung von IP-Paketen in IP-Pakete). Ein VPN umfasst zusätzlich Verschlüsselung und Authentifizierung/Integritätsprüfung.' },
+      { id: 13, cat: 'VLAN_VPN', q: 'Nenne die 4 Bestandteile eines gekapselten VPN-IP-Pakets!', a: '1. Äußeres IP-Paket (öffentliche IPs der VPN-Endpunkte) • 2. VPN-Header • 3. Innerer IP-Header (verschlüsselt, private IPs) • 4. Nutzdaten (verschlüsselt, z. B. HTTP).' },
+      { id: 14, cat: 'VLAN_VPN', q: 'Erkläre End-to-Site VPN (Remote Access VPN)!', a: 'Homeoffice-/Außendienst-Client verbindet sich per VPN-Software & Login mit dem Firmen-VPN-Gateway und erhält eine interne Firmen-IP.' },
+      { id: 15, cat: 'VLAN_VPN', q: 'Erkläre Site-to-Site VPN und „Terminierung“!', a: 'Verbindet Unternehmensstandorte über zwei VPN-Gateways. An den Gateways wird der Tunnel beendet/entschlüsselt („terminiert“); intern läuft normaler LAN-Verkehr.' },
+      // Cloud & Netzbereiche
+      { id: 16, cat: 'Cloud', q: 'Nenne die 6 privaten und 4 öffentlichen Netzbereiche!', a: 'Privat: PAN, LAN, WLAN, VLAN, VPN, SAN. Öffentlich: MAN, WAN, LPWAN, GAN.' },
+      { id: 17, cat: 'Cloud', q: 'Unterschied Leitungsvermittlung vs. Paketvermittlung?', a: 'Leitungsvermittlung: Exklusive Leitung während der gesamten Verbindung (klassisches Telefonnetz PSTN/POTS). Paketvermittlung: Daten werden in Pakete zerlegt und geroutet (Internet).' },
+      { id: 18, cat: 'Cloud', q: 'Unterschied Internet vs. Intranet?', a: 'Internet = globales, öffentliches Netz mit öffentlichen IPs. Intranet = abgeschottetes Unternehmensnetz (Zugriff per Browser, geschützt durch Firewalls & VPN).' },
+      { id: 19, cat: 'Cloud', q: 'Nenne die 4 Cloud-Liefermodelle & IaaS / PaaS / SaaS!', a: 'Modelle: Public, Private, Hybrid, Community Cloud. Dienste: IaaS (virt. Infrastruktur), PaaS (Entwicklerplattform), SaaS (fertige Online-Software / Speicher).' },
+      { id: 20, cat: 'Cloud', q: 'Was sind Fog Computing und Edge Computing?', a: 'Fog = untere Ebene nah an Sensoren & Aktoren. Edge = Server am äußeren Rand des Internets. Vorteil: Extrem geringe Latenzzeiten für zeitkritische IoT-Daten (z. B. Radar im Auto).' },
+      // Topologien & CS/P2P
+      { id: 21, cat: 'Topologien', q: 'Unterschied Client-Server vs. Peer-to-Peer (P2P)?', a: 'Client-Server: Zentraler dedizierter Server verwaltet Dienste & Rechte (ab >10 Geräten). P2P: Gleichberechtigte Peers sind gleichzeitig Client & Server (bis ~10 Geräte, keine zentrale Verwaltung).' },
+      { id: 22, cat: 'Topologien', q: 'Warum müssen Admins den Aufbau ihres Netzwerks kennen?', a: '1. Schnelle Fehlersuche • 2. Sicherheit (Schwachstellen erkennen) • 3. Planung (Engpässe erkennen & erweitern).' },
+      { id: 23, cat: 'Topologien', q: 'Unterschied Physikalische vs. Logische Topologie?', a: 'Physikalisch = Tatsächlicher Standort der Geräte (Räume, Racks) und Kabelverlegung. Logisch = Geräte, Ports/Interfaces, Medien und IP-Adressierungsschema.' },
+      { id: 24, cat: 'Topologien', q: 'Welche Topologie herrscht im LAN vor und welche bietet höchste Ausfallsicherheit?', a: 'Vorherrschend im LAN: Stern / Erweiterter Stern (leichte Fehlersuche & Erweiterung). Höchste Ausfallsicherheit: Vermascht / Mesh (viele Alternativrouten).' },
+      // Grundlagen & Datenrate
+      { id: 25, cat: 'Grundlagen', q: 'Erkläre NIC, Physical Port und Interface (Cisco-Definition)!', a: 'NIC = Netzwerkkarte (verbindet Endgerät physisch). Physical Port = Buchse am Gerät. Interface = Spezialisierte Ports an Netzwerkgeräten (z. B. Router), die einzelne Netze verbinden.' },
+      { id: 26, cat: 'Grundlagen', q: 'Nenne die 6 Funktionen von Netzkopplungselementen!', a: '1. Signale regenerieren • 2. Pfade speichern • 3. Fehler melden • 4. Alternativrouten bei Ausfall • 5. Nach Prioritäten sortieren • 6. Datenfluss per Sicherheitsregeln filtern.' },
+      { id: 27, cat: 'Grundlagen', q: 'Welche 3 physikalischen Größen übertragen Daten in Netzwerken?', a: '1. Elektrische Impulse (Kupferkabel) • 2. Lichtimpulse (Glasfaserkabel) • 3. Elektromagnetische Wellen (Funk / WLAN).' },
+      { id: 28, cat: 'Grundlagen', q: 'Grenze Bandbreite und Datenübertragungsrate (C) voneinander ab!', a: 'Bandbreite = maximal mögliche theoretische Kapazität eines Kanals. Datenübertragungsrate (C) = tatsächlich real übertragene Datenmenge D pro Zeit t (C = D / t).' },
+      { id: 29, cat: 'Grundlagen', q: 'Unterschied zwischen 1 GB (Gigabyte) und 1 GiB (Gibibyte)?', a: '1 GB (Dezimal/SI) = 10⁹ Byte = 1.000.000.000 Byte. 1 GiB (Binär/IEC) = 2³⁰ Byte = 1.073.741.824 Byte.' },
+      { id: 30, cat: 'Grundlagen', q: 'Rechenbeispiel: 1 GB Datei über 50 Mbit/s Leitung – wie lange dauert es?', a: 'D = 1 GB = 8·10⁹ Bit. C = 50·10⁶ Bit/s. t = D / C = (8·10⁹) / (50·10⁶) = 160 Sekunden (2 Min. 40 Sek.).' },
+      { id: 31, cat: 'StrukVerk', q: 'Was ist ein Sammelpunkt (SP) in der strukturierten Verkabelung?', a: 'Eine erlaubte Ausnahme auf der 3. Ebene (Tertiärbereich): Ein TA fungiert im Raum (z. B. Schulungsraum mit vielen PCs) als Unterverteiler für weitere Anschlüsse.' },
+      { id: 32, cat: 'StrukVerk', q: 'Welche Faustregel gilt für die Anzahl von Etagenverteilern (EV)?', a: 'Pro 1.000 m² Fläche wird ein Etagenverteiler (EV) verwendet (bei wenigen Anschlüssen können auch mehrere Etagen an einen EV).' },
+      { id: 33, cat: 'StrukVerk', q: 'Warum reichen bei Kleinfeld-Maschinenbau OHG (135 m Gebäudeabstand) keine Kupferkabel?', a: 'Weil der Channel Link für Kupfer-Twisted-Pair auf maximal 100 m begrenzt ist (Permanent Link max. 90 m). Für 135 m auf der Primärebene (SV → GV) muss Glasfaser (LWL) eingesetzt werden.' },
+      { id: 34, cat: 'StrukVerk', q: 'Wofür stehen die Standards 100Base-T1 und 1000Base-T1?', a: 'Übertragung von 100 Mbit/s bzw. 1.000 Mbit/s über ein einziges verdrilltes Adernpaar (15–40 m) – entwickelt für Kfz-Technik (hohe Sensordaten) und Smart Home.' },
+      { id: 35, cat: 'Grundlagen', q: 'Wofür stehen die Ports 80, 443, 631, 636, 860, 989/990 und 1194?', a: '80 = HTTP | 443 = HTTPS | 631 = IPP/CUPS (Drucken) | 636 = LDAPS | 860 = iSCSI | 989/990 = FTPS | 1194 = OpenVPN.' }
+    ];
+
+
+    const LF3_TF = [
+      // LS2j Strukturierte Verkabelung (Kompetenzcheck)
+      { q: 'Durch Querverbindungen der Verteiler in einer strukturierten Verkabelung ergibt sich eine unvollständige Masche. (LS2j)', ans: true, reason: 'Richtig. Ohne Querverbindungen ist es ein erweiterter Stern; mit Querverbindungen auf derselben Ebene entsteht eine unvollständige Masche (Incomplete Mesh).' },
+      { q: 'Der Permanent-Link einer LAN-Verkabelung darf maximal 100 m betragen. (LS2j)', ans: false, reason: 'Falsch! Der Permanent Link (Patchfeld bis Dose TA) darf maximal 90 m lang sein. Maximal 100 m gilt für den gesamten Channel Link (inkl. max. 10 m Patchkabel).' },
+      { q: 'Eine strukturierte Netzwerkverkabelung ist selbsterklärend und braucht keine weitere Dokumentation. (LS2j)', ans: false, reason: 'Falsch. Eine Dokumentation (Grundrisspläne + Portlisten in jedem Verteiler) ist zwingend notwendig, um Leitungen und Ports zuordnen zu können.' },
+      { q: 'Eine bestehende Netzwerkdokumentation wird nach Beendigung der Arbeiten aktualisiert. (LS2j)', ans: true, reason: 'Richtig. Jede Änderung oder Erweiterung muss nach Abschluss in der Dokumentation nachgetragen werden.' },
+      { q: 'Die Netzwerkdokumentation gehört dem Ersteller und darf nicht beim Kunden gelassen werden. (LS2j)', ans: false, reason: 'Falsch. Die Dokumentation gehört dem Kunden/Betreiber und muss vor Ort in den Verteilern (z. B. als Schnellhefter) hinterlegt sein.' },
+      // LS2h/i VPN & VLAN
+      { q: 'VPN-Verbindungen sind sicher gegen Abhören und Verändern von Daten.', ans: true, reason: 'Richtig. Verschlüsselung schützt vor Abhören, Integritätsprüfungen schützen vor unbemerktem Verändern.' },
+      { q: 'Ein VLAN ermöglicht den Zugang vom Internet zu einem Server im LAN.', ans: false, reason: 'Falsch. Ein VLAN unterteilt ein lokales Netz (LAN) logisch; Fernzugriff über das Internet erfolgt per VPN.' },
+      { q: 'Der Zugang vom Internet zu einem LAN-internen Server geschieht über VPN.', ans: true, reason: 'Richtig. Ein VPN baut einen gesicherten Tunnel in das lokale Netzwerk auf.' },
+      { q: 'IP-Adressen adressieren Rechner im Internet oder LAN.', ans: true, reason: 'Richtig. IP-Adressen identifizieren Hosts auf Schicht 3 eindeutig.' },
+      { q: 'VPN und Tunneling sind 2 Begriffe für dieselbe Technik.', ans: false, reason: 'Falsch. Tunneling ist nur die Kapselung von Paketen; VPN umfasst zusätzlich Verschlüsselung und Authentifizierung.' },
+      { q: 'VPN kann einzelne Rechner sicher miteinander verbinden.', ans: true, reason: 'Richtig (Host-to-Host-VPN).' },
+      { q: 'VPN kann mehrere Standortnetze sicher miteinander verbinden.', ans: true, reason: 'Richtig (Site-to-Site-VPN).' },
+      { q: '„Trump“ (bzw. Trunk) ist ein anderer Ausdruck für Cloud.', ans: false, reason: 'Falsch. Ein Trunk ist eine gebündelte Leitung zwischen Switches für mehrere VLANs.' },
+      { q: 'In einem Peer-to-Peer-Netz können sich mehrere dedizierte Server befinden.', ans: false, reason: 'Falsch. Im reinen P2P-Netz gibt es keine dedizierten Server, sondern nur gleichberechtigte Peers.' },
+      { q: 'Ein Homeoffice-Arbeitsplatz ist in der Regel ein Site-to-Site-VPN.', ans: false, reason: 'Falsch. Ein einzelner Homeoffice-PC nutzt ein End-to-Site-VPN (Remote Access VPN).' },
+      { q: 'Bei Peer-to-Peer sind 2 PCs immer direkt über ein Kabel miteinander verbunden.', ans: false, reason: 'Falsch. P2P ist ein logisches Prinzip (gleichberechtigte Rechner), das auch über Switches, Router oder das Internet funktioniert.' },
+      // LS2d Topologien
+      { q: 'Der Ring ist die vorherrschende Topologie im LAN.', ans: false, reason: 'Falsch. Im LAN herrscht die Stern- bzw. erweiterte Sterntopologie vor.' },
+      { q: 'Die Fehlersuche ist bei der Bus-Topologie besonders leicht.', ans: false, reason: 'Falsch. Durch die gemeinsame Leitung ist die Fehlersuche beim Bus sehr schwer.' },
+      { q: 'Aus Gründen der Ausfallsicherheit ist eine Maschentopologie am besten.', ans: true, reason: 'Richtig. Durch viele redundante Pfade gibt es sofort Alternativrouten.' },
+      { q: 'Die Fehlersuche ist bei der Sterntopologie besonders leicht.', ans: true, reason: 'Richtig. Jedes Endgerät hängt an einer eigenen Stichleitung zum zentralen Switch.' },
+      { q: 'Bus-Verkabelungen trifft man in bestehenden Verkabelungen (Bestandsanlagen) an.', ans: true, reason: 'Richtig. Neu werden sie im LAN nicht mehr verlegt, in Altbeständen existieren sie noch.' },
+      { q: 'In Zellnetzen ist die Fehlersuche sehr einfach.', ans: false, reason: 'Falsch. Funkstörungen und Reichweitenüberlagerungen erschweren die Fehlersuche.' },
+      { q: 'Der Stern ist die vorherrschende Topologie im LAN.', ans: true, reason: 'Richtig.' },
+      // LS2e Kompetenzchecks
+      { q: 'Ports adressieren Anwendungen auf einem Rechner.', ans: true, reason: 'Richtig (z. B. Port 80 für HTTP).' },
+      { q: 'IP-Adressen adressieren ein Netzwerk (bzw. einen Rechner im Netzwerk).', ans: true, reason: 'Richtig (Netzanteil + Hostanteil).' },
+      { q: 'Datenübertragung über TCP ist sicher gegen Datenverlust und Übertragungsfehler.', ans: true, reason: 'Richtig. TCP prüft Pakete per Quittung (ACK) und fordert verlorene Pakete neu an.' },
+      { q: 'UDP sichert die Datenübertragung gegen Paketverlust ab.', ans: false, reason: 'Falsch. UDP ist verbindungslos und ohne Empfangsbestätigung.' },
+      { q: 'IaaS bedeutet beim Cloud Computing, dass eigene Hardware beim Cloud-Betreiber aufgestellt wird.', ans: false, reason: 'Falsch. Bei IaaS mietet man virtuelle Ressourcen vom Anbieter.' },
+      { q: 'Fog und Cloud sind zwei verschiedene Begriffe für dasselbe.', ans: false, reason: 'Falsch. Fog ist die untere Ebene nah an Sensoren & Aktoren; Cloud liegt zentral im Internet.' }
+    ];
+
+
+    const LF3_MC = [
+      { q: 'Wie lange dürfen Permanent Link und Channel Link einer Kupfer-Netzwerkverkabelung maximal sein? (LS2j)', options: ['Permanent Link 100 m, Channel Link 110 m', 'Permanent Link 90 m, Channel Link 100 m', 'Beide maximal 90 m'], correct: 1, exp: 'Permanent Link (Patchfeld bis Dose TA) = max. 90 m; Channel Link (Switch bis Endgerät inkl. max. 10 m Patchkabel) = max. 100 m.' },
+      { q: 'Kleinfeld-Maschinenbau OHG will zwei Gebäude über 135 m verbinden. Welches Medium ist auf der Primärebene (SV → GV) nötig? (LS2j)', options: ['CAT 6 Twisted-Pair-Kupferkabel', 'Lichtwellenleiter (LWL / Glasfaser)', 'Koaxialkabel RG58'], correct: 1, exp: 'Kupferkabel sind auf max. 100 m (Channel Link) begrenzt. Für 135 m zwischen Gebäuden wird LWL eingesetzt.' },
+      { q: 'Ein Patchfeld (CAT 5), ein Verlegekabel (CAT 6) und eine Dose (CAT 7) werden verbunden. Welche Leistung wird erreicht? (LS2j)', options: ['CAT 7 (600 MHz)', 'CAT 6 (250 MHz)', 'CAT 5 / Klasse D (100 MHz, max. 100 Mbit/s)'], correct: 2, exp: 'Es gilt das Prinzip des schwächsten Glieds: Die CAT-5-Komponente begrenzt die gesamte Strecke auf CAT 5.' },
+      { q: 'Ein Mitarbeiter patcht seinen Umzug im Etagenverteiler selbst, danach ist das Netz extrem langsam. Was ist eine typische Ursache? (LS2j)', options: ['Fehlerhaftes Patchen (z. B. altes CAT-5-Patchkabel, geknicktes Kabel oder falscher Port/VLAN)', 'Der Switch verbraucht zu viel Strom', 'Die IP-Adresse ist zu lang'], correct: 0, exp: 'Ein minderwertiges/beschädigtes Patchkabel (z. B. CAT 5 statt CAT 6) oder ein falsch gepatchter Switch-Port bremst die Verbindung aus.' },
+      { q: 'Wofür steht „Base“ in der Ethernet-Bezeichnung „1000Base-T“? (LS2j)', options: ['Basisbandübertragung (keine Trägerfrequenz)', 'Basiskabel aus Kupfer', 'Basisstation für WLAN'], correct: 0, exp: '1000 = 1000 Mbit/s, Base = Basisband (ohne Trägerfrequenz), T = Twisted Pair.' },
+      { q: 'Welche Frequenz und Verkabelungsklasse gehören zu CAT 6? (LS2j)', options: ['100 MHz / Klasse D', '250 MHz / Klasse E (bis 10 Gbit/s)', '500 MHz / Klasse EA'], correct: 1, exp: 'CAT 6 = bis 250 MHz, Verkabelungsklasse E, ausgelegt für bis zu 10 Gbit/s.' },
+      { q: 'Which connection physically connects the end device to the network? (LS2c)', options: ['Port', 'NIC (Network Interface Card)', 'Interface'], correct: 1, exp: 'Die NIC (Netzwerkkarte) verbindet das Endgerät physikalisch mit dem Netzwerk.' },
+      { q: 'Which connections are specialized ports on a networking device that connect to individual networks? (LS2c)', options: ['Port', 'NIC', 'Interface'], correct: 2, exp: 'Spezialisierte Ports an Routern heißen Interfaces.' },
+      { q: 'Which type of network topology lets you see the actual location of intermediary devices and cable installation? (LS2c)', options: ['Physical topology', 'Logical topology'], correct: 0, exp: 'Physical topology zeigt Räume, Racks und Kabelverlegung.' },
+      { q: 'In wie viele nutzbare VLANs lässt sich ein Netzwerk nach Standard IEEE 802.1Q maximal aufteilen? (LS2g/h)', options: ['4.096 VLANs', '4.094 VLANs', '1.024 VLANs'], correct: 1, exp: '12 Bit = 4.096 Werte (0–4095) minus ID 0 und ID 4095 = 4.094 nutzbare VLANs.' },
+      { q: 'Wo werden im VLAN GETAGGTE Frames übertragen? (LS2g/h)', options: ['Auf Access-Ports (PC ↔ Switch)', 'Auf Trunk-Ports (Switch ↔ Switch)', 'Überall im gesamten LAN'], correct: 1, exp: 'Nur auf Trunk-Ports zwischen Switches werden 802.1Q Tags übertragen.' },
+      { q: 'Um wie viele Byte vergrößert ein VLAN-Tag einen maximalen Ethernet-Frame? (LS2g)', options: ['Um 2 Byte (auf 1520 Byte)', 'Um 4 Byte (auf 1522 Byte)', 'Um 8 Byte (auf 1526 Byte)'], correct: 1, exp: 'Der VLAN-Tag ist 4 Byte groß (1518 Byte → 1522 Byte).' },
+      { q: 'Bei welchen Netzen wird eine exklusive Leitung während der Kommunikation bereitgestellt? (LS2e)', options: ['Paketvermittelte Netze (Internet)', 'Leitungsvermittelte Netze (PSTN / POTS)', 'WLAN'], correct: 1, exp: 'Klassische Telefonnetze (PSTN/POTS) sind leitungsvermittelt.' },
+      { q: 'Welcher Port wird für HTTPS verwendet? (LS2e)', options: ['Port 80', 'Port 443', 'Port 636'], correct: 1, exp: 'HTTPS = Port 443 (Port 80 = HTTP).' },
+      { q: 'Wie viele Byte entspricht 1 Gibibyte (GiB) laut IEC? (LS1)', options: ['1.000.000.000 Byte (10⁹)', '1.073.741.824 Byte (2³⁰)', '1.048.576 Byte (2²⁰)'], correct: 1, exp: '1 GiB = 2³⁰ Byte = 1.073.741.824 Byte.' },
+      { q: 'Wie lange dauert die Übertragung einer 1 GB Datei über 50 Mbit/s? (LS1)', options: ['20 Sekunden', '80 Sekunden', '160 Sekunden'], correct: 2, exp: 'D = 8·10⁹ Bit, C = 50·10⁶ Bit/s → t = 160 Sekunden.' },
+      { q: 'Welcher VPN-Typ verbindet zwei Firmenstandorte über zwei VPN-Gateways? (LS2h/i)', options: ['End-to-Site VPN', 'Site-to-Site VPN', 'Host-to-Host VPN'], correct: 1, exp: 'Site-to-Site VPN verknüpft ganze Standorte (Terminierung an den Gateways).' },
+      { q: 'Warum platziert man Edge-Server nah an IoT-Sensoren (z. B. im Auto)? (LS2e)', options: ['Um geringe Latenzzeiten für zeitkritische Daten zu erreichen', 'Weil Sensoren kein IP sprechen', 'Weil Cloud-Server keinen Strom haben'], correct: 0, exp: 'Edge Computing minimiert die Latenzzeit bei kritischen Daten.' },
+      { q: 'Welches Cloud-Modell stellt Entwicklern eine fertige Entwicklungsumgebung bereit? (LS2e)', options: ['IaaS', 'PaaS', 'SaaS'], correct: 1, exp: 'PaaS = Platform as a Service.' },
+      { q: 'Was ist in einem VPN-IP-Paket VERSCHLÜSSELT? (LS2h/i)', options: ['Äußeres IP-Paket', 'VPN-Header', 'Innerer IP-Header & Nutzdaten'], correct: 2, exp: 'Innerer IP-Header (private IPs) und Nutzdaten sind verschlüsselt.' }
+    ];
+
+
+    const LF3_OPEN = [
+      {
+        q: 'Erkläre die drei Ebenen der strukturierten Verkabelung (UGV) inkl. der beteiligten Verteiler und typischen Kabelmedien (z. B. Fallbeispiel Kleinfeld-Maschinenbau OHG mit 135 m Gebäudeabstand).',
+        answer: '1. Primärverkabelung (Flächenbereich): verbindet Standortverteiler (SV) mit Gebäudeverteilern (GV) zwischen Gebäuden; wegen Distanzen > 100 m (wie 135 m bei Kleinfeld OHG) und Blitzschutz fast immer LWL (Glasfaser).\n2. Sekundärverkabelung (Steigleitungsbereich): verbindet GV vertikal mit Etagenverteilern (EV) über LWL oder Kupfer.\n3. Tertiärverkabelung (Horizontalbereich): verbindet EV mit Anschlussdosen (TA), meist Kupfer-Twisted-Pair (Permanent Link max. 90 m, Channel Link max. 100 m).'
+      },
+      {
+        q: 'Leite rechnerisch her, warum nach IEEE 802.1Q maximal 4.094 VLANs nutzbar sind, und erkläre den Unterschied zwischen Access-Port (untagged) und Trunk-Port (tagged).',
+        answer: 'Die VLAN-ID im 4 Byte großen 802.1Q-Tag ist 12 Bit lang → 2¹² = 4.096 mögliche Werte (0–4095). ID 0 (Priorisierung) und ID 4095 (reserviert) sind nicht frei nutzbar → 4.094 VLANs.\nAccess-Ports (Endgerät ↔ Switch) übertragen Frames ohne Tag (untagged, max. 1518 Byte).\nTrunk-Ports (Switch ↔ Switch/Router) hängen das 4-Byte-Tag an (tagged, max. 1522 Byte), um mehrere VLANs über eine Leitung zu trennen.'
+      },
+      {
+        q: 'Warum sind VPN und Tunneling nicht identisch? Benenne die 4 Bestandteile eines gekapselten VPN-Pakets und grenze End-to-Site von Site-to-Site ab.',
+        answer: 'Tunneling ist nur das Einkapseln eines IP-Pakets in ein anderes (IP-in-IP). Ein VPN ergänzt Verschlüsselung sowie Authentifizierung/Integritätsschutz.\n4 Paket-Teile: 1. Äußeres IP-Paket (öffentliche Endpunkt-IPs, unverschlüsselt), 2. VPN-Header, 3. Innerer IP-Header (private LAN-IPs, verschlüsselt), 4. Nutzdaten (verschlüsselt).\nEnd-to-Site: einzelner Homeoffice-PC mit VPN-Software → Firmen-Gateway. Site-to-Site: zwei Standorte über zwei Gateways (Terminierung an den Gateways).'
+      },
+      {
+        q: 'Ein Patchfeld (CAT 5), ein Verlegekabel (CAT 6) und eine Dose (CAT 7) werden kombiniert. Welche Übertragungsleistung wird erreicht und wofür steht „1000Base-T“?',
+        answer: 'Nach der Regel vom schwächsten Glied erreicht die gesamte Strecke nur CAT 5 / Klasse D (100 MHz, max. 100 Mbit/s).\n„1000Base-T“ bedeutet: 1000 = 1.000 Mbit/s (1 Gbit/s), Base = Basisbandübertragung ohne Trägerfrequenz, T = Twisted Pair (verdrillte Kupferkabel, mind. CAT 5e, max. 100 m).'
+      },
+      {
+        q: 'Berechne mit Rechenweg: Wie lange dauert die Übertragung einer 1 GB großen Datei (Dezimalpräfix) über eine 50 Mbit/s Leitung?',
+        answer: 'D = 1 GB = 10⁹ Byte = 8 · 10⁹ Bit.\nC = 50 Mbit/s = 50 · 10⁶ Bit/s.\nFormel: t = D / C = (8 · 10⁹ Bit) / (50 · 10⁶ Bit/s) = 8000 / 50 = 160 Sekunden (2 Minuten 40 Sekunden).'
+      }
+    ];
+
+    function createLf3DefaultProject() {
+      const p = {
+        id: 'proj_lf3_default',
+        isLf3Preset: true,
+        badge: 'LF3',
+        title: 'LF3: IT-Systeme & Computernetze',
+        subtitle: 'LS1 – LS2j • Spickzettel, Simulatoren, Karteikarten & Probearbeit',
+        createdAt: new Date().toISOString(),
+        examDate: defaultExamDateStr(10),
+        dailyMinutes: 45,
+        sourceFiles: ['Voreingestelltes LF3-Komplettpaket (LS1–LS2j)'],
+        modules: LF3_MODULES,
+        flashcards: LF3_FLASHCARDS,
+        trueFalse: LF3_TF,
+        multipleChoice: LF3_MC,
+        openQuestions: LF3_OPEN,
+        plan: []
+      };
+      p.plan = buildStudyPlan(p);
+      return p;
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. MULTI-PROJEKT SPEICHERUNG (LOCALSTORAGE)
+    // -------------------------------------------------------------------------
+    const STORAGE_PROJECTS_KEY = 'unihub_projects_v1';
+    const STORAGE_ACTIVE_KEY = 'unihub_active_project_v1';
+    const STORAGE_PROGRESS_PREFIX = 'unihub_prog_';
+
+    let projects = [];
+    let activeProjectId = 'proj_lf3_default';
+
+    function loadAllProjects() {
+      try {
+        const raw = localStorage.getItem(STORAGE_PROJECTS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            projects = parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('Konnte Projekte nicht laden:', e);
+      }
+      if (!projects.some(p => p.id === 'proj_lf3_default')) {
+        projects.unshift(createLf3DefaultProject());
+      }
+      const savedActive = localStorage.getItem(STORAGE_ACTIVE_KEY);
+      if (savedActive && projects.some(p => p.id === savedActive)) {
+        activeProjectId = savedActive;
+      } else {
+        activeProjectId = projects[0].id;
+      }
+    }
+
+    function saveAllProjects() {
+      try {
+        localStorage.setItem(STORAGE_PROJECTS_KEY, JSON.stringify(projects));
+        localStorage.setItem(STORAGE_ACTIVE_KEY, activeProjectId);
+        updateStorageBadge();
+      } catch (e) {
+        showToast('Speicherlimit im Browser erreicht! Bitte exportiere ältere Lernpakete als JSON (💾) und lösche nicht mehr benötigte.', true);
+      }
+    }
+
+    function getActiveProject() {
+      return projects.find(p => p.id === activeProjectId) || projects[0];
+    }
+
+    function getProgressKey(projId) {
+      return STORAGE_PROGRESS_PREFIX + projId;
+    }
+
+    function loadProgress(projId) {
+      try {
+        const raw = localStorage.getItem(getProgressKey(projId));
+        if (raw) {
+          const d = JSON.parse(raw);
+          return {
+            checkedItems: new Set(d.checkedItems || []),
+            masteredCards: new Set(d.masteredCards || []),
+            planDone: new Set(d.planDone || []),
+            tfAnswers: d.tfAnswers || {},
+            mcAnswers: d.mcAnswers || {},
+            openAnswers: d.openAnswers || {},
+            openScores: d.openScores || {}
+          };
+        }
+      } catch (e) {}
+      return {
+        checkedItems: new Set(),
+        masteredCards: new Set(),
+        planDone: new Set(),
+        tfAnswers: {},
+        mcAnswers: {},
+        openAnswers: {},
+        openScores: {}
+      };
+    }
+
+    let activeProgress = null;
+
+    function saveActiveProgress() {
+      if (!activeProgress) return;
+      try {
+        localStorage.setItem(getProgressKey(activeProjectId), JSON.stringify({
+          checkedItems: [...activeProgress.checkedItems],
+          masteredCards: [...activeProgress.masteredCards],
+          planDone: [...activeProgress.planDone],
+          tfAnswers: activeProgress.tfAnswers,
+          mcAnswers: activeProgress.mcAnswers,
+          openAnswers: activeProgress.openAnswers,
+          openScores: activeProgress.openScores
+        }));
+      } catch (e) {}
+      updateGlobalProgressBar();
+    }
+
+    function updateStorageBadge() {
+      let bytes = 0;
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        bytes += (k.length + (localStorage.getItem(k) || '').length) * 2;
+      }
+      const kb = (bytes / 1024).toFixed(0);
+      const el = document.getElementById('storage-usage-badge');
+      if (el) el.textContent = `Speicher: ${kb} KB / ~5.000 KB`;
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. LERNPLAN-ENGINE (3 PHASEN BIS ZUM PRÜFUNGSDATUM)
+    // -------------------------------------------------------------------------
+    function buildStudyPlan(proj) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      let target = proj.examDate ? new Date(proj.examDate + 'T00:00:00') : new Date(today.getTime() + 14 * 86400000);
+      let totalDays = Math.round((target - today) / 86400000);
+      if (isNaN(totalDays) || totalDays < 1) totalDays = 1;
+      if (totalDays > 60) totalDays = 60;
+
+      const mins = Math.max(15, parseInt(proj.dailyMinutes, 10) || 45);
+      const mods = proj.modules || [];
+      const fcCount = (proj.flashcards || []).length;
+      const days = [];
+
+      const makeDate = (offset) => {
+        const d = new Date(today.getTime() + offset * 86400000);
+        return d.toISOString().split('T')[0];
+      };
+
+      if (totalDays === 1) {
+        days.push({
+          dayNum: 1,
+          date: makeDate(0),
+          phase: 'Generalprobe',
+          phaseColor: 'rose',
+          minutes: mins,
+          title: 'Kompakt-Sprint & Probearbeit',
+          tasks: [
+            { id: 'd1_t1', text: `Alle ${mods.length} Spickzettel-Module überfliegen & Checklisten abhaken`, actionTab: 'modules' },
+            { id: 'd1_t2', text: `Karteikarten-Durchlauf (${fcCount} Karten)`, actionTab: 'flashcards' },
+            { id: 'd1_t3', text: 'Komplette Probearbeit unter Zeitdruck lösen & Fehler nacharbeiten', actionTab: 'exam' }
+          ]
+        });
+        return days;
+      }
+
+      const examPrepDays = totalDays >= 5 ? 2 : 1;
+      const reviewDays = totalDays >= 4 ? Math.max(1, Math.round((totalDays - examPrepDays) * 0.25)) : 0;
+      const learnDays = Math.max(1, totalDays - examPrepDays - reviewDays);
+
+      // Phase 1: Einarbeitung
+      for (let i = 0; i < learnDays; i++) {
+        const startIdx = Math.floor((i * mods.length) / learnDays);
+        const endIdx = Math.floor(((i + 1) * mods.length) / learnDays);
+        const dayMods = mods.slice(startIdx, Math.max(startIdx + 1, endIdx)).filter(Boolean);
+        const tasks = [];
+
+        if (dayMods.length > 0) {
+          dayMods.forEach((m, idx) => {
+            tasks.push({
+              id: `d${i+1}_m${idx}`,
+              text: `Spickzettel durcharbeiten & Checkliste abhaken: „${m.title}“`,
+              actionTab: 'modules',
+              moduleId: m.id
+            });
+          });
+        } else {
+          tasks.push({
+            id: `d${i+1}_m0`,
+            text: 'Wichtige Begriffe & Zusammenfassungen wiederholen',
+            actionTab: 'modules'
+          });
+        }
+
+        const fcGoal = Math.min(fcCount, Math.max(5, Math.ceil(fcCount / learnDays)));
+        if (fcCount > 0) {
+          tasks.push({
+            id: `d${i+1}_fc`,
+            text: `${fcGoal} Karteikarten aktiv üben (Schwieriges als „Nochmal üben“ markieren)`,
+            actionTab: 'flashcards'
+          });
+        }
+        if ((i + 1) % 3 === 0 || i === learnDays - 1) {
+          tasks.push({
+            id: `d${i+1}_q`,
+            text: 'Zwischencheck: 5–10 Richtig/Falsch-Fragen in der Probearbeit testen',
+            actionTab: 'exam'
+          });
+        }
+
+        days.push({
+          dayNum: i + 1,
+          date: makeDate(i),
+          phase: '1. Stoff erarbeiten',
+          phaseColor: 'cyan',
+          minutes: mins,
+          title: dayMods.length ? dayMods.map(m => m.title.split('(')[0].trim()).join(' + ') : 'Grundlagen vertiefen',
+          tasks
+        });
+      }
+
+      // Phase 2: Wiederholung (Spaced Repetition)
+      for (let r = 0; r < reviewDays; r++) {
+        const dayNum = learnDays + r + 1;
+        days.push({
+          dayNum,
+          date: makeDate(dayNum - 1),
+          phase: '2. Wiederholung',
+          phaseColor: 'violet',
+          minutes: mins,
+          title: `Wiederholung & Wissenslücken schließen (Runde ${r + 1})`,
+          tasks: [
+            { id: `d${dayNum}_t1`, text: 'Alle noch offenen Checklisten-Punkte in den Spickzetteln nacharbeiten', actionTab: 'modules' },
+            { id: `d${dayNum}_t2`, text: 'Karteikarten-Filter auf „Nur Nochmal üben“ stellen und gezielt abfragen', actionTab: 'flashcards' },
+            { id: `d${dayNum}_t3`, text: 'Multiple-Choice-Teil der Probearbeit trainieren', actionTab: 'exam' }
+          ]
+        });
+      }
+
+      // Phase 3: Probearbeit & Generalprobe
+      for (let e = 0; e < examPrepDays; e++) {
+        const dayNum = learnDays + reviewDays + e + 1;
+        const isLast = e === examPrepDays - 1;
+        days.push({
+          dayNum,
+          date: makeDate(dayNum - 1),
+          phase: '3. Probearbeit',
+          phaseColor: 'emerald',
+          minutes: mins,
+          title: isLast ? 'Generalprobe unter Zeitdruck & letzter Check' : 'Erste komplette Probearbeit + Fehleranalyse',
+          tasks: isLast ? [
+            { id: `d${dayNum}_t1`, text: 'Probearbeit mit Timer (Richtig/Falsch + MC + Offene Aufgaben) komplett durchspielen', actionTab: 'exam' },
+            { id: `d${dayNum}_t2`, text: 'Auswertung prüfen (Ziel: mind. Note 2 / 81 %) und nur noch Fehler-Themen kurz nachlesen', actionTab: 'modules' },
+            { id: `d${dayNum}_t3`, text: 'Früh Schluss machen – ausgeruht in die Prüfung gehen', actionTab: null }
+          ] : [
+            { id: `d${dayNum}_t1`, text: 'Komplette Probearbeit einmal resetten und ohne Spickzettel lösen', actionTab: 'exam' },
+            { id: `d${dayNum}_t2`, text: 'Alle falschen Fragen notieren und passende Spickzettel-Abschnitte gezielt wiederholen', actionTab: 'modules' },
+            { id: `d${dayNum}_t3`, text: 'Offene Klausurfragen schriftlich ausformulieren & mit Musterlösung vergleichen', actionTab: 'exam' }
+          ]
+        });
+      }
+
+      return days;
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. DATEI-UPLOAD & PARSING (PDF.js + MAMMOTH.js + TXT/MD)
+    // -------------------------------------------------------------------------
+    let uploadedDocs = [];
+
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+
+    dropzone.onclick = () => fileInput.click();
+    dropzone.ondragover = (e) => { e.preventDefault(); dropzone.classList.add('dropzone-active'); };
+    dropzone.ondragleave = () => dropzone.classList.remove('dropzone-active');
+    dropzone.ondrop = (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dropzone-active');
+      if (e.dataTransfer.files.length) handleFilesSelected(e.dataTransfer.files);
+    };
+    fileInput.onchange = (e) => {
+      if (e.target.files.length) handleFilesSelected(e.target.files);
+      e.target.value = '';
+    };
+
+    async function extractPdfText(arrayBuffer) {
+      if (!window.pdfjsLib) throw new Error('PDF.js konnte nicht geladen werden (Internetverbindung prüfen).');
+      const data = new Uint8Array(arrayBuffer);
+      let pdf;
+      try {
+        pdf = await pdfjsLib.getDocument({ data: data.slice() }).promise;
+      } catch (workerErr) {
+        // Fallback für file:// ohne WebWorker
+        pdf = await pdfjsLib.getDocument({ data: data.slice(), disableWorker: true }).promise;
+      }
+
+      const linesOut = [];
+      let totalChars = 0;
+
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        const items = content.items || [];
+        if (!items.length) continue;
+
+        const heights = items.map(it => Math.abs(it.transform ? it.transform[3] : (it.height || 10))).filter(h => h > 4);
+        heights.sort((a, b) => a - b);
+        const medianH = heights.length ? heights[Math.floor(heights.length * 0.5)] : 11;
+
+        let currentY = null;
+        let currentLine = [];
+        let currentMaxH = 0;
+
+        const flushLine = () => {
+          const txt = currentLine.join(' ').replace(/\s+/g, ' ').trim();
+          if (txt) {
+            totalChars += txt.length;
+            const isHeading = (currentMaxH >= medianH * 1.24 && txt.length >= 3 && txt.length <= 110) ||
+                              /^(?:Kapitel|Thema|Lernfeld|LS\d|Teil|\d+\.\d*\.?)\s+[A-ZÄÖÜ]/.test(txt);
+            linesOut.push(isHeading ? `__HEADING__:${txt}` : txt);
+          }
+          currentLine = [];
+          currentMaxH = 0;
+        };
+
+        for (const it of items) {
+          const str = (it.str || '').trim();
+          if (!str) continue;
+          const y = it.transform ? Math.round(it.transform[5]) : 0;
+          const h = Math.abs(it.transform ? it.transform[3] : (it.height || 10));
+          if (currentY !== null && Math.abs(y - currentY) > Math.max(4, medianH * 0.5)) {
+            flushLine();
+          }
+          currentY = y;
+          currentMaxH = Math.max(currentMaxH, h);
+          currentLine.push(str);
+        }
+        flushLine();
+      }
+
+      return {
+        text: linesOut.join('\n'),
+        pages: pdf.numPages,
+        warning: totalChars < 30 ? 'Fast kein auswählbarer Text gefunden – vermutlich ein gescanntes Bild-PDF (OCR benötigt).' : null
+      };
+    }
+
+    async function extractDocxText(arrayBuffer) {
+      if (!window.mammoth) throw new Error('Mammoth.js konnte nicht geladen werden (Internetverbindung prüfen).');
+      const res = await mammoth.convertToHtml({ arrayBuffer });
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(res.value || '', 'text/html');
+      const lines = [];
+
+      const walk = (node) => {
+        for (const el of node.children) {
+          const tag = el.tagName.toLowerCase();
+          const txt = el.textContent.replace(/\s+/g, ' ').trim();
+          if (!txt) continue;
+
+          if (['h1', 'h2', 'h3', 'h4'].includes(tag)) {
+            lines.push(`__HEADING__:${txt}`);
+          } else if (tag === 'ul' || tag === 'ol') {
+            el.querySelectorAll(':scope > li').forEach(li => {
+              const lt = li.textContent.replace(/\s+/g, ' ').trim();
+              if (lt) lines.push(`• ${lt}`);
+            });
+          } else if (tag === 'table') {
+            el.querySelectorAll('tr').forEach(tr => {
+              const cells = [...tr.querySelectorAll('th, td')].map(c => c.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+              if (cells.length >= 2) lines.push(`${cells[0]}: ${cells.slice(1).join(' | ')}`);
+              else if (cells.length === 1) lines.push(cells[0]);
+            });
+          } else if (tag === 'p') {
+            const strong = el.querySelector('strong, b');
+            const isBoldHeading = strong && strong.textContent.trim().length >= txt.length * 0.85 && txt.length >= 3 && txt.length <= 95 && !/[.!?]$/.test(txt);
+            lines.push(isBoldHeading ? `__HEADING__:${txt}` : txt);
+          } else {
+            walk(el);
+          }
+        }
+      };
+      walk(doc.body);
+
+      let finalTxt = lines.join('\n');
+      if (finalTxt.trim().length < 20) {
+        const raw = await mammoth.extractRawText({ arrayBuffer });
+        finalTxt = raw.value || '';
+      }
+      return { text: finalTxt, warning: finalTxt.trim().length < 20 ? 'Dokument enthält kaum auslesbaren Text.' : null };
+    }
+
+    async function handleFilesSelected(fileList) {
+      for (const file of fileList) {
+        const name = file.name;
+        const ext = name.split('.').pop().toLowerCase();
+        const docEntry = {
+          id: 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name,
+          ext,
+          chars: 0,
+          text: '',
+          status: 'Lese ein...',
+          warning: null
+        };
+        uploadedDocs.push(docEntry);
+        renderUploadedFilesList();
+
+        try {
+          if (ext === 'doc') {
+            docEntry.status = 'Fehler';
+            docEntry.warning = 'Altes .doc-Format (vor Word 2007) wird im Browser nicht unterstützt. Bitte in Word als .docx oder .pdf speichern.';
+          } else if (ext === 'pdf') {
+            const buf = await file.arrayBuffer();
+            const parsed = await extractPdfText(buf);
+            docEntry.text = parsed.text;
+            docEntry.chars = parsed.text.length;
+            docEntry.status = `PDF (${parsed.pages} S.)`;
+            docEntry.warning = parsed.warning;
+          } else if (ext === 'docx') {
+            const buf = await file.arrayBuffer();
+            const parsed = await extractDocxText(buf);
+            docEntry.text = parsed.text;
+            docEntry.chars = parsed.text.length;
+            docEntry.status = 'Word (.docx)';
+            docEntry.warning = parsed.warning;
+          } else if (ext === 'txt' || ext === 'md') {
+            const txt = await file.text();
+            const normalized = txt.split(/\r?\n/).map(line => {
+              const m = line.match(/^#{1,4}\s+(.+)/);
+              return m ? `__HEADING__:${m[1].trim()}` : line;
+            }).join('\n');
+            docEntry.text = normalized;
+            docEntry.chars = normalized.length;
+            docEntry.status = ext.toUpperCase();
+          } else {
+            docEntry.status = 'Unbekannt';
+            docEntry.warning = 'Nur .docx, .pdf, .txt und .md werden unterstützt.';
+          }
+        } catch (err) {
+          docEntry.status = 'Fehler';
+          docEntry.warning = err.message || 'Datei konnte nicht gelesen werden.';
+        }
+
+        const titleInput = document.getElementById('new-proj-title');
+        if (!titleInput.value.trim() && !docEntry.warning) {
+          titleInput.value = name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+        }
+        renderUploadedFilesList();
+      }
+      showToast(`${fileList.length} Datei(en) verarbeitet.`);
+    }
+
+    function removeUploadedDoc(id) {
+      uploadedDocs = uploadedDocs.filter(d => d.id !== id);
+      renderUploadedFilesList();
+    }
+
+    function clearUploadQueue() {
+      uploadedDocs = [];
+      document.getElementById('manual-text-input').value = '';
+      renderUploadedFilesList();
+    }
+
+    function renderUploadedFilesList() {
+      const box = document.getElementById('uploaded-files-list');
+      if (!uploadedDocs.length) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      box.classList.remove('hidden');
+      const totalChars = uploadedDocs.reduce((a, d) => a + d.chars, 0);
+      box.innerHTML = `
+        <div class="flex items-center justify-between text-[11px] text-zinc-400 px-1">
+          <span>Eingelesene Dateien (${uploadedDocs.length})</span>
+          <span class="font-mono">Gesamt: ${totalChars.toLocaleString('de-DE')} Zeichen</span>
+        </div>
+        ${uploadedDocs.map(d => `
+          <div class="p-3 rounded-xl surface-elevated flex items-center justify-between gap-3 text-xs ${d.warning ? 'border-amber-500/40' : ''}">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-[10px] px-2 py-0.5 rounded ${d.warning ? 'bg-amber-500/15 text-amber-300' : 'bg-accent-soft'}">${escHtml(d.status)}</span>
+                <strong class="text-white truncate">${escHtml(d.name)}</strong>
+                <span class="text-zinc-500 font-mono shrink-0">${d.chars.toLocaleString('de-DE')} Z.</span>
+              </div>
+              ${d.warning ? `<div class="text-[11px] text-amber-300 mt-1">⚠️ ${escHtml(d.warning)}</div>` : ''}
+            </div>
+            <button onclick="removeUploadedDoc('${d.id}')" class="px-2 py-1 rounded-lg text-zinc-400 hover:text-rose-400 cursor-pointer shrink-0">✕</button>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    function getCombinedInputDocs() {
+      const manual = document.getElementById('manual-text-input').value.trim();
+      const validDocs = uploadedDocs.filter(d => d.text && d.text.trim().length > 15);
+      const list = validDocs.map(d => ({ name: d.name, text: d.text }));
+      if (manual.length > 15) {
+        const normManual = manual.split(/\r?\n/).map(line => {
+          const m = line.match(/^#{1,4}\s+(.+)/);
+          return m ? `__HEADING__:${m[1].trim()}` : line;
+        }).join('\n');
+        list.push({ name: 'Eigene Notizen', text: normManual });
+      }
+      return list;
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. MODUL-HTML-BUILDER (FÜR LOKAL + KI-JSON, SICHER ESCAPED)
+    // -------------------------------------------------------------------------
+    function buildModuleHtmlFromStructured(mod) {
+      const summary = mod.summary ? `<p class="text-xs text-zinc-300 leading-relaxed mb-3">${escHtml(mod.summary)}</p>` : '';
+      const points = Array.isArray(mod.points) ? mod.points : [];
+      const defs = Array.isArray(mod.definitions) ? mod.definitions : [];
+      const tips = Array.isArray(mod.tips) ? mod.tips : [];
+
+      return `
+        ${summary}
+        <div class="grid grid-cols-1 ${defs.length ? 'lg:grid-cols-2' : ''} gap-3 text-xs">
+          ${points.length ? `
+            <div class="p-3.5 rounded-xl bg-black/50 border space-y-1.5" style="border-color: var(--border-subtle);">
+              <div class="font-bold text-white">Kernpunkte &amp; Fakten</div>
+              <ul class="space-y-1.5 text-zinc-300">
+                ${points.map(pt => `<li>• ${escHtml(pt)}</li>`).join('')}
+              </ul>
+            </div>
+          ` : ''}
+          ${defs.length ? `
+            <div class="p-3.5 rounded-xl bg-black/50 border space-y-1.5" style="border-color: var(--border-subtle);">
+              <div class="font-bold text-white">Wichtige Begriffe &amp; Definitionen</div>
+              <ul class="space-y-1.5 text-zinc-300">
+                ${defs.map(df => `<li>• <strong class="text-accent">${escHtml(df.term)}:</strong> ${escHtml(df.desc)}</li>`).join('')}
+              </ul>
+            </div>
+          ` : ''}
+        </div>
+        ${tips.length ? `
+          <div class="mt-3 p-3 rounded-xl surface-elevated text-xs text-zinc-300">
+            <strong class="text-amber-400">🎯 Prüfungs-Fokus:</strong> ${tips.map(t => escHtml(t)).join(' • ')}
+          </div>
+        ` : ''}
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. MODUS 1: LOKALER HEURISTISCHER GENERATOR (OHNE KI)
+    // -------------------------------------------------------------------------
+    function splitSentences(text) {
+      return text
+        .replace(/__HEADING__:[^\n]+/g, '')
+        .replace(/\n+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ0-9•-])/)
+        .map(s => s.replace(/^[•\-–*]\s*/, '').trim())
+        .filter(s => s.length >= 25 && s.length <= 320);
+    }
+
+    function extractDefinitionsFromLines(lines) {
+      const defs = [];
+      const seen = new Set();
+      for (const raw of lines) {
+        const line = raw.replace(/^[•\-–*]\s*/, '').trim();
+        if (line.startsWith('__HEADING__:') || line.length < 18 || line.length > 340) continue;
+
+        let match = line.match(/^([A-ZÄÖÜ0-9][A-Za-zÄÖÜäöüß0-9\s\/()\-]{2,42})\s*(?::|–|—|=)\s+(.{15,})$/);
+        if (!match) {
+          match = line.match(/^Unter\s+(?:einem|einer|dem|der)?\s*([A-ZÄÖÜ][A-Za-zÄÖÜäöüß0-9\s\-]{2,36})\s+versteht man\s+(.{15,})$/i);
+        }
+        if (match) {
+          const term = match[1].trim();
+          const desc = match[2].trim();
+          const key = term.toLowerCase();
+          if (!seen.has(key) && !/^(hinweis|beispiel|abbildung|tabelle|quelle|seite|datum|name|klasse)$/i.test(term)) {
+            seen.add(key);
+            defs.push({ term, desc });
+          }
+        }
+      }
+      return defs;
+    }
+
+    function parseIntoSections(docs) {
+      const rawSections = [];
+
+      for (const doc of docs) {
+        const cleanDocName = doc.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+        const lines = doc.text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        let current = { title: cleanDocName, source: doc.name, lines: [] };
+
+        for (const line of lines) {
+          if (line.startsWith('__HEADING__:')) {
+            const h = line.replace('__HEADING__:', '').trim();
+            if (current.lines.length >= 2) {
+              rawSections.push(current);
+              current = { title: h, source: doc.name, lines: [] };
+            } else {
+              current.title = h;
+            }
+          } else {
+            current.lines.push(line);
+          }
+        }
+        if (current.lines.length > 0) rawSections.push(current);
+      }
+
+      const finalSections = [];
+      for (const sec of rawSections) {
+        const joinedLen = sec.lines.join('\n').length;
+        if (joinedLen > 3200) {
+          const parts = Math.min(4, Math.ceil(joinedLen / 1800));
+          const perPart = Math.ceil(sec.lines.length / parts);
+          for (let i = 0; i < parts; i++) {
+            const slice = sec.lines.slice(i * perPart, (i + 1) * perPart);
+            if (slice.length) {
+              finalSections.push({
+                title: `${sec.title} (Teil ${i + 1})`,
+                source: sec.source,
+                lines: slice
+              });
+            }
+          }
+        } else if (finalSections.length > 0 && joinedLen < 180 && finalSections[finalSections.length - 1].source === sec.source) {
+          finalSections[finalSections.length - 1].lines.push(...sec.lines);
+        } else {
+          finalSections.push(sec);
+        }
+      }
+
+      while (finalSections.length > 12) {
+        const last = finalSections.pop();
+        finalSections[finalSections.length - 1].lines.push(...last.lines);
+      }
+
+      return finalSections;
+    }
+
+    function mutateStatementToFalse(sentence) {
+      const numMatch = sentence.match(/\b(\d+(?:[.,]\d+)?)\s*(%|m|km|cm|mm|Byte|Bit|MHz|GHz|Mbit\/s|Gbit\/s|Sekunden|Minuten|Jahre|Tage|Euro|€|Watt|Volt)?\b/);
+      if (numMatch && parseFloat(numMatch[1].replace(',', '.')) >= 2) {
+        const origNum = numMatch[1];
+        const val = parseFloat(origNum.replace(',', '.'));
+        const fakeVal = val >= 100 ? Math.round(val / 2) : Math.round(val * 2);
+        const mutated = sentence.replace(numMatch[0], `${fakeVal}${numMatch[2] ? ' ' + numMatch[2] : ''}`);
+        if (mutated !== sentence) {
+          return {
+            text: mutated,
+            reason: `Falsch! Laut deinen Unterlagen lautet die korrekte Angabe: „${sentence}“`
+          };
+        }
+      }
+
+      const swaps = [
+        [/\bmaximal\b/i, 'mindestens'],
+        [/\bmindestens\b/i, 'maximal'],
+        [/\bimmer\b/i, 'niemals'],
+        [/\bniemals\b/i, 'immer'],
+        [/\berhöht\b/i, 'verringert'],
+        [/\bverringert\b/i, 'erhöht'],
+        [/\bsteigt\b/i, 'sinkt'],
+        [/\bsinkt\b/i, 'steigt'],
+        [/\bverschlüsselt\b/i, 'unverschlüsselt'],
+        [/\böffentlich(?:e|en|er)?\b/i, 'privat'],
+        [/\bprivat(?:e|en|er)?\b/i, 'öffentlich'],
+        [/\bist ein\b/i, 'ist kein'],
+        [/\bist eine\b/i, 'ist keine'],
+        [/\bkann\b/i, 'kann nicht'],
+        [/\bmuss\b/i, 'darf nicht'],
+        [/\bwerden\b/i, 'werden niemals'],
+        [/\bwird\b/i, 'wird nicht']
+      ];
+      for (const [rx, rep] of swaps) {
+        if (rx.test(sentence)) {
+          const mutated = sentence.replace(rx, rep);
+          return {
+            text: mutated,
+            reason: `Falsch! Die Aussage wurde umgekehrt. Richtig laut Dokument: „${sentence}“`
+          };
+        }
+      }
+      return null;
+    }
+
+    function generateLocalStudyPack(docs, title, examDate, dailyMinutes) {
+      const sections = parseIntoSections(docs);
+      const allDefs = [];
+      const allFacts = [];
+      const modules = [];
+
+      sections.forEach((sec, idx) => {
+        const defs = extractDefinitionsFromLines(sec.lines);
+        defs.forEach(d => allDefs.push({ ...d, cat: sec.title.slice(0, 28) }));
+
+        const bullets = sec.lines
+          .filter(l => /^[•\-–*]/.test(l))
+          .map(l => l.replace(/^[•\-–*]\s*/, '').trim())
+          .filter(l => l.length >= 16 && l.length <= 260);
+
+        const sentences = splitSentences(sec.lines.join('\n'));
+        const points = [];
+        const seenPt = new Set();
+
+        for (const item of [...bullets, ...sentences]) {
+          const key = item.slice(0, 40).toLowerCase();
+          if (!seenPt.has(key) && points.length < 8) {
+            seenPt.add(key);
+            points.push(item);
+          }
+        }
+
+        sentences.slice(0, 6).forEach(s => allFacts.push({ text: s, cat: sec.title.slice(0, 28) }));
+
+        const checklist = [];
+        defs.slice(0, 2).forEach(d => checklist.push(`Begriff „${d.term}“ sicher erklären können`));
+        if (points[0]) checklist.push(`Kernzusammenhänge zu „${sec.title.slice(0, 48)}“ wiedergeben`);
+        if (points.length >= 3) checklist.push(`Wichtige Fakten & Details aus diesem Abschnitt anwenden`);
+        if (!checklist.length) checklist.push(`Abschnitt „${sec.title.slice(0, 50)}“ vollständig durchgearbeitet`);
+
+        modules.push({
+          id: `mod_${idx + 1}`,
+          badge: `Modul ${idx + 1}`,
+          title: sec.title,
+          tagline: defs.length ? defs.slice(0, 4).map(d => d.term).join(' • ') : `Quelle: ${sec.source} (${points.length} Kernpunkte)`,
+          checklist,
+          html: buildModuleHtmlFromStructured({
+            summary: `Extrahiert aus „${sec.source}“`,
+            points,
+            definitions: defs.slice(0, 8),
+            tips: defs.length ? [`${defs.length} zentrale Begriffe erkannt`] : []
+          })
+        });
+      });
+
+      const flashcards = [];
+      let fcId = 1;
+      for (const d of allDefs.slice(0, 30)) {
+        flashcards.push({
+          id: fcId++,
+          cat: d.cat,
+          q: `Erkläre den Begriff „${d.term}“!`,
+          a: d.desc
+        });
+      }
+      if (flashcards.length < 15) {
+        for (const f of allFacts) {
+          if (flashcards.length >= 30) break;
+          const words = f.text.match(/\b[A-ZÄÖÜ][a-zäöüßA-ZÄÖÜ0-9\-]{4,}\b/g) || [];
+          const kw = words.find(w => !/^(Diese|Dieser|Dieses|Damit|Dabei|Daher|Somit|Jedoch|Welche|Wenn|Nach|Durch|Beim|Einer|Einem)$/i.test(w));
+          if (kw) {
+            flashcards.push({
+              id: fcId++,
+              cat: f.cat,
+              q: `Welche Aussage gilt laut Unterlagen zum Stichwort „${kw}“ (${f.cat})?`,
+              a: f.text
+            });
+          }
+        }
+      }
+
+      const trueFalse = [];
+      if (allDefs.length >= 2) {
+        for (let i = 0; i < Math.min(6, allDefs.length); i++) {
+          const d = allDefs[i];
+          if (i % 2 === 0) {
+            trueFalse.push({
+              q: `${d.term}: ${d.desc}`,
+              ans: true,
+              reason: `Richtig. So steht die Definition in deinen Unterlagen (${d.cat}).`
+            });
+          } else {
+            const other = allDefs[(i + 1) % allDefs.length];
+            trueFalse.push({
+              q: `„${d.term}“ bedeutet: ${other.desc}`,
+              ans: false,
+              reason: `Falsch! Das beschreibt „${other.term}“. Korrekt für „${d.term}“: ${d.desc}`
+            });
+          }
+        }
+      }
+
+      for (let i = 0; i < allFacts.length && trueFalse.length < 18; i++) {
+        const fact = allFacts[i];
+        if (i % 2 === 0) {
+          trueFalse.push({
+            q: fact.text,
+            ans: true,
+            reason: `Richtig. Diese Aussage stammt direkt aus dem Abschnitt „${fact.cat}“.`
+          });
+        } else {
+          const mut = mutateStatementToFalse(fact.text);
+          if (mut) {
+            trueFalse.push({ q: mut.text, ans: false, reason: mut.reason });
+          }
+        }
+      }
+
+      const multipleChoice = [];
+      if (allDefs.length >= 3) {
+        for (let i = 0; i < Math.min(10, allDefs.length); i++) {
+          const target = allDefs[i];
+          const distractors = allDefs
+            .filter((_, idx) => idx !== i)
+            .sort(() => Math.random() - 0.5)
+            .slice(0, 2)
+            .map(d => d.desc);
+          const opts = [target.desc, ...distractors].sort(() => Math.random() - 0.5);
+          multipleChoice.push({
+            q: `Welche Beschreibung passt korrekt zu „${target.term}“? (${target.cat})`,
+            options: opts,
+            correct: opts.indexOf(target.desc),
+            exp: `${target.term}: ${target.desc}`
+          });
+        }
+      }
+
+      const termPool = [...new Set([
+        ...allDefs.map(d => d.term),
+        ...allFacts.flatMap(f => (f.text.match(/\b[A-ZÄÖÜ][a-zäöüßA-ZÄÖÜ0-9\-]{5,}\b/g) || []))
+      ])].filter(t => t.length <= 32);
+
+      for (const f of allFacts) {
+        if (multipleChoice.length >= 14) break;
+        const hit = termPool.find(t => f.text.includes(t) && f.text.length > t.length + 25);
+        if (!hit) continue;
+        const distractors = termPool.filter(t => t !== hit && !f.text.includes(t)).sort(() => Math.random() - 0.5).slice(0, 2);
+        if (distractors.length < 2) continue;
+        const masked = f.text.replace(hit, '______');
+        const opts = [hit, ...distractors].sort(() => Math.random() - 0.5);
+        multipleChoice.push({
+          q: `Welcher Begriff ergänzt die Aussage korrekt? „${masked}“`,
+          options: opts,
+          correct: opts.indexOf(hit),
+          exp: `Korrekt ist „${hit}“. Originalsatz: „${f.text}“`
+        });
+      }
+
+      const openQuestions = sections.slice(0, 6).map(sec => {
+        const defs = extractDefinitionsFromLines(sec.lines);
+        const sents = splitSentences(sec.lines.join('\n')).slice(0, 4);
+        const modelAns = [
+          ...defs.slice(0, 3).map(d => `• ${d.term}: ${d.desc}`),
+          ...sents.slice(0, 3).map(s => `• ${s}`)
+        ].join('\n');
+        return {
+          q: `Fasse die wichtigsten Punkte und Begriffe zum Thema „${sec.title}“ zusammen.`,
+          answer: modelAns || sec.lines.slice(0, 5).join('\n')
+        };
+      });
+
+      const badge = (title.trim().split(/\s+/)[0] || 'NEU').slice(0, 4).toUpperCase();
+      const proj = {
+        id: 'proj_' + Date.now(),
+        isLf3Preset: false,
+        badge,
+        title: title.trim() || 'Neues Lernpaket',
+        subtitle: `${docs.length} Dokument(e) • Lokal generiert`,
+        createdAt: new Date().toISOString(),
+        examDate: examDate || defaultExamDateStr(14),
+        dailyMinutes: dailyMinutes || 45,
+        sourceFiles: docs.map(d => d.name),
+        modules,
+        flashcards,
+        trueFalse,
+        multipleChoice,
+        openQuestions,
+        plan: []
+      };
+      proj.plan = buildStudyPlan(proj);
+      return proj;
+    }
+
+    function runLocalGeneration() {
+      const docs = getCombinedInputDocs();
+      if (!docs.length) {
+        showToast('Bitte lade zuerst mindestens eine Word- (.docx), PDF- oder Text-Datei hoch (oder füge Text ein).', true);
+        return;
+      }
+      const title = document.getElementById('new-proj-title').value.trim() || docs[0].name.replace(/\.[^.]+$/, '');
+      const examDate = document.getElementById('new-proj-date').value || defaultExamDateStr(14);
+      const mins = parseInt(document.getElementById('new-proj-minutes').value, 10) || 45;
+
+      const proj = generateLocalStudyPack(docs, title, examDate, mins);
+      projects.unshift(proj);
+      activeProjectId = proj.id;
+      saveAllProjects();
+      switchProject(proj.id);
+      activateTab('plan');
+      showToast(`Lernpaket „${proj.title}“ erstellt: ${proj.modules.length} Module, ${proj.flashcards.length} Karten, ${proj.trueFalse.length + proj.multipleChoice.length + proj.openQuestions.length} Prüfungsfragen.`);
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. MODUS 2 & 3: KI-BRIDGE (PROMPT + JSON) & GEMINI API
+    // -------------------------------------------------------------------------
+    function buildAiPromptForDocs(docs, title) {
+      const combined = docs.map(d => `=== DATEI: ${d.name} ===\n${d.text.replace(/__HEADING__:/g, '\n### ')}`).join('\n\n');
+      const trimmed = combined.length > 90000 ? combined.slice(0, 90000) + '\n[... Text gekürzt ...]' : combined;
+
+      return `Du bist ein erfahrener Berufsschul-/Prüfungslehrer. Erstelle aus den folgenden Unterrichtsunterlagen ein kompaktes, prüfungsreifes Lernpaket zum Thema "${title}".
+
+Antworte AUSSCHLIESSLICH mit gültigem JSON (ohne Markdown-Erklärung drumherum) exakt in diesem Schema:
+{
+  "title": "${title}",
+  "subtitle": "Kurzer Untertitel (z. B. Themenübersicht)",
+  "modules": [
+    {
+      "badge": "Modul 1",
+      "title": "Thementitel",
+      "tagline": "Kurze Stichwort-Übersicht",
+      "summary": "2-3 prägnante Sätze als Überblick",
+      "points": ["Wichtiger Fakt 1", "Wichtiger Fakt 2", "Wichtiger Fakt 3"],
+      "definitions": [
+        { "term": "Fachbegriff", "desc": "Präzise Erklärung" }
+      ],
+      "tips": ["Typische Prüfungsfalle oder Merkregel"],
+      "checklist": ["Kompetenz 1 erklären können", "Kompetenz 2 anwenden können"]
+    }
+  ],
+  "flashcards": [
+    { "cat": "Kurzkategorie", "q": "Präzise Lernfrage", "a": "Klare Musterantwort" }
+  ],
+  "trueFalse": [
+    { "q": "Prüfungsaussage (auch typische Fangfragen)", "ans": true, "reason": "Kurze Begründung warum richtig/falsch" }
+  ],
+  "multipleChoice": [
+    { "q": "Klausurfrage", "options": ["Option A", "Option B", "Option C"], "correct": 0, "exp": "Kurze Erklärung" }
+  ],
+  "openQuestions": [
+    { "q": "Offene Klausuraufgabe (z. B. Erkläre / Vergleiche / Berechne)", "answer": "Strukturierte Musterlösung mit allen Kernpunkten" }
+  ]
+}
+
+Anforderungen:
+- 4 bis 8 kompakte Module (alles Wichtige aus den Dokumenten abdecken, keine erfundenen Fakten!)
+- 20 bis 35 Karteikarten
+- 15 bis 25 Richtig/Falsch-Fragen (ausgewogen true und false, mit Prüfungsfallen)
+- 12 bis 20 Multiple-Choice-Fragen (correct = 0-basierter Index)
+- 5 bis 8 offene Klausurfragen mit Musterlösung
+- Sprache: Deutsch.
+
+UNTERLAGEN:
+${trimmed}`;
+    }
+
+    function copyAiBridgePrompt() {
+      const docs = getCombinedInputDocs();
+      if (!docs.length) {
+        showToast('Bitte zuerst Word-/PDF-Dateien hochladen oder Text einfügen.', true);
+        return;
+      }
+      const title = document.getElementById('new-proj-title').value.trim() || docs[0].name.replace(/\.[^.]+$/, '');
+      const prompt = buildAiPromptForDocs(docs, title);
+      document.getElementById('ai-prompt-preview').value = prompt;
+      navigator.clipboard.writeText(prompt)
+        .then(() => showToast('Prompt + extrahierter Text kopiert! Jetzt in Gemini/ChatGPT einfügen und JSON unten reinkopieren.'))
+        .catch(() => {
+          document.getElementById('ai-prompt-preview').classList.remove('hidden');
+          showToast('Bitte kopiere den Prompt manuell aus dem Textfeld.');
+        });
+    }
+
+    function togglePromptPreview() {
+      const el = document.getElementById('ai-prompt-preview');
+      const docs = getCombinedInputDocs();
+      if (docs.length && !el.value) {
+        const title = document.getElementById('new-proj-title').value.trim() || docs[0].name.replace(/\.[^.]+$/, '');
+        el.value = buildAiPromptForDocs(docs, title);
+      }
+      el.classList.toggle('hidden');
+    }
+
+    function parseAndCreateFromAiJson(rawText, sourceLabel = 'KI-Import') {
+      let cleaned = String(rawText || '').trim();
+      cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+      const firstBrace = cleaned.indexOf('{');
+      const lastBrace = cleaned.lastIndexOf('}');
+      if (firstBrace === -1 || lastBrace === -1) {
+        throw new Error('Kein gültiges JSON-Objekt gefunden.');
+      }
+      const data = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+
+      if (!Array.isArray(data.modules) || !data.modules.length) {
+        throw new Error('JSON enthält kein gültiges "modules"-Array.');
+      }
+
+      const title = data.title || document.getElementById('new-proj-title').value.trim() || 'KI-Lernpaket';
+      const examDate = document.getElementById('new-proj-date').value || defaultExamDateStr(14);
+      const mins = parseInt(document.getElementById('new-proj-minutes').value, 10) || 45;
+
+      const modules = data.modules.map((m, idx) => ({
+        id: m.id || `mod_${idx + 1}`,
+        badge: m.badge || `Modul ${idx + 1}`,
+        title: m.title || `Thema ${idx + 1}`,
+        tagline: m.tagline || '',
+        checklist: Array.isArray(m.checklist) && m.checklist.length ? m.checklist : [`Thema „${m.title || idx + 1}“ verstanden`],
+        html: m.html ? m.html : buildModuleHtmlFromStructured(m)
+      }));
+
+      const flashcards = (Array.isArray(data.flashcards) ? data.flashcards : []).map((f, idx) => ({
+        id: idx + 1,
+        cat: f.cat || 'Allgemein',
+        q: f.q || '',
+        a: f.a || ''
+      })).filter(f => f.q && f.a);
+
+      const trueFalse = (Array.isArray(data.trueFalse) ? data.trueFalse : []).map(t => ({
+        q: t.q || '',
+        ans: Boolean(t.ans),
+        reason: t.reason || ''
+      })).filter(t => t.q);
+
+      const multipleChoice = (Array.isArray(data.multipleChoice) ? data.multipleChoice : []).map(mc => ({
+        q: mc.q || '',
+        options: Array.isArray(mc.options) ? mc.options : [],
+        correct: Number.isInteger(mc.correct) ? mc.correct : 0,
+        exp: mc.exp || ''
+      })).filter(mc => mc.q && mc.options.length >= 2);
+
+      const openQuestions = (Array.isArray(data.openQuestions) ? data.openQuestions : []).map(o => ({
+        q: o.q || '',
+        answer: o.answer || ''
+      })).filter(o => o.q);
+
+      const proj = {
+        id: 'proj_' + Date.now(),
+        isLf3Preset: false,
+        badge: (title.trim().split(/\s+/)[0] || 'KI').slice(0, 4).toUpperCase(),
+        title,
+        subtitle: data.subtitle || `${sourceLabel} • ${modules.length} Module`,
+        createdAt: new Date().toISOString(),
+        examDate,
+        dailyMinutes: mins,
+        sourceFiles: uploadedDocs.length ? uploadedDocs.map(d => d.name) : [sourceLabel],
+        modules,
+        flashcards,
+        trueFalse,
+        multipleChoice,
+        openQuestions,
+        plan: []
+      };
+      proj.plan = buildStudyPlan(proj);
+
+      projects.unshift(proj);
+      activeProjectId = proj.id;
+      saveAllProjects();
+      switchProject(proj.id);
+      activateTab('plan');
+      showToast(`Lernpaket „${proj.title}“ importiert (${modules.length} Module, ${flashcards.length} Karten)!`);
+    }
+
+    function importAiBridgeJson() {
+      const txt = document.getElementById('ai-json-import-box').value;
+      if (!txt.trim()) {
+        showToast('Bitte füge zuerst das JSON der KI in das Textfeld ein.', true);
+        return;
+      }
+      try {
+        parseAndCreateFromAiJson(txt, 'KI-Bridge');
+        document.getElementById('ai-json-import-box').value = '';
+      } catch (err) {
+        showToast('JSON-Fehler: ' + err.message, true);
+      }
+    }
+
+    const savedKey = localStorage.getItem('unihub_gemini_api_key');
+    if (savedKey) {
+      document.getElementById('gemini-api-key').value = savedKey;
+      document.getElementById('save-api-key-cb').checked = true;
+    }
+
+    function handleSaveKeyToggle() {
+      const cb = document.getElementById('save-api-key-cb');
+      const key = document.getElementById('gemini-api-key').value.trim();
+      if (cb.checked && key) localStorage.setItem('unihub_gemini_api_key', key);
+      else localStorage.removeItem('unihub_gemini_api_key');
+    }
+
+    async function runGeminiApiGeneration() {
+      const docs = getCombinedInputDocs();
+      if (!docs.length) {
+        showToast('Bitte zuerst Word-/PDF-Dateien hochladen oder Text einfügen.', true);
+        return;
+      }
+      const apiKey = document.getElementById('gemini-api-key').value.trim();
+      if (!apiKey) {
+        showToast('Bitte gib deinen Gemini API-Key ein (oder nutze Modus 1 / Modus 2 ohne Key).', true);
+        return;
+      }
+      if (document.getElementById('save-api-key-cb').checked) {
+        localStorage.setItem('unihub_gemini_api_key', apiKey);
+      }
+
+      const model = document.getElementById('gemini-model-select').value;
+      const title = document.getElementById('new-proj-title').value.trim() || docs[0].name.replace(/\.[^.]+$/, '');
+      const btn = document.getElementById('gemini-api-btn');
+      btn.disabled = true;
+      btn.textContent = '⏳ KI erstellt Lernpaket...';
+
+      try {
+        const prompt = buildAiPromptForDocs(docs, title);
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature: 0.3
+            }
+          })
+        });
+
+        const json = await resp.json();
+        if (!resp.ok) {
+          throw new Error(json?.error?.message || `HTTP ${resp.status}`);
+        }
+        const textOut = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!textOut) throw new Error('Leere Antwort von der Gemini API.');
+        parseAndCreateFromAiJson(textOut, `Gemini API (${model})`);
+      } catch (err) {
+        showToast('Gemini API Fehler: ' + err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🤖 Mit Gemini API generieren';
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. PROJEKT-VERWALTUNG (WECHSELN, EXPORT, IMPORT, LÖSCHEN)
+    // -------------------------------------------------------------------------
+    let openModules = new Set();
+
+    function renderProjectSelectorAndGrid() {
+      const sel = document.getElementById('project-selector');
+      sel.innerHTML = projects.map(p =>
+        `<option value="${p.id}" ${p.id === activeProjectId ? 'selected' : ''}>${escHtml(p.title)}</option>`
+      ).join('');
+
+      const active = getActiveProject();
+      document.getElementById('delete-project-btn').classList.toggle('hidden', Boolean(active.isLf3Preset));
+      document.getElementById('nav-btn-simulators').classList.toggle('hidden', !active.isLf3Preset);
+
+      const grid = document.getElementById('projects-grid');
+      grid.innerHTML = projects.map(p => {
+        const isCurrent = p.id === activeProjectId;
+        const examCount = (p.trueFalse?.length || 0) + (p.multipleChoice?.length || 0) + (p.openQuestions?.length || 0);
+        return `
+          <div onclick="switchProject('${p.id}'); activateTab('plan');" class="p-4 rounded-xl surface-elevated cursor-pointer transition hover:border-zinc-500 ${isCurrent ? 'border-accent' : ''}">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded ${isCurrent ? 'bg-accent-soft' : 'bg-zinc-800 text-zinc-400'}">${escHtml(p.badge || 'PACK')}</span>
+              <span class="text-[11px] font-mono text-zinc-400">Prüfung: ${formatDateDE(p.examDate)}</span>
+            </div>
+            <div class="text-sm font-bold text-white truncate">${escHtml(p.title)}</div>
+            <div class="text-[11px] text-zinc-400 mt-1">${p.modules.length} Module • ${p.flashcards.length} Karten • ${examCount} Fragen</div>
+          </div>
+        `;
+      }).join('');
+      updateStorageBadge();
+    }
+
+    function switchProject(projId) {
+      if (!projects.some(p => p.id === projId)) return;
+      activeProjectId = projId;
+      localStorage.setItem(STORAGE_ACTIVE_KEY, activeProjectId);
+      activeProgress = loadProgress(activeProjectId);
+
+      const proj = getActiveProject();
+      if (!proj.plan || !proj.plan.length) proj.plan = buildStudyPlan(proj);
+
+      document.getElementById('header-badge').textContent = proj.badge || 'HUB';
+      document.getElementById('header-title').textContent = proj.title;
+      document.getElementById('header-subtitle').textContent = proj.subtitle || 'Lernpaket';
+
+      const examTotal = (proj.trueFalse?.length || 0) + (proj.multipleChoice?.length || 0) + (proj.openQuestions?.length || 0);
+      document.getElementById('nav-count-plan').textContent = `(${proj.plan.length}T)`;
+      document.getElementById('nav-count-modules').textContent = `(${proj.modules.length})`;
+      document.getElementById('nav-count-fc').textContent = `(${proj.flashcards.length})`;
+      document.getElementById('nav-count-exam').textContent = `(${examTotal})`;
+
+      openModules = new Set(proj.modules.slice(0, 2).map(m => m.id));
+      document.getElementById('module-search').value = '';
+
+      renderProjectSelectorAndGrid();
+      renderPlan();
+      renderModules('');
+      initFlashcardsForProject();
+      initExamForProject();
+      updateGlobalProgressBar();
+    }
+
+    function exportActiveProject() {
+      const proj = getActiveProject();
+      const blob = new Blob([JSON.stringify(proj, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${proj.title.toLowerCase().replace(/[^a-z0-9äöüß]+/gi, '_').slice(0, 40)}_lernpaket.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Lernpaket als .json heruntergeladen.');
+    }
+
+    function importProjectJsonFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      file.text().then(txt => {
+        try {
+          parseAndCreateFromAiJson(txt, file.name);
+        } catch (err) {
+          showToast('Import fehlgeschlagen: ' + err.message, true);
+        }
+      });
+      event.target.value = '';
+    }
+
+    function deleteActiveProject() {
+      const proj = getActiveProject();
+      if (proj.isLf3Preset) return;
+      if (!confirm(`Lernpaket „${proj.title}“ wirklich löschen?`)) return;
+      projects = projects.filter(p => p.id !== proj.id);
+      localStorage.removeItem(getProgressKey(proj.id));
+      activeProjectId = projects[0].id;
+      saveAllProjects();
+      switchProject(activeProjectId);
+      showToast('Lernpaket gelöscht.');
+    }
+
+    function updateGlobalProgressBar() {
+      const proj = getActiveProject();
+      if (!proj || !activeProgress) return;
+      const totalChecks = proj.modules.reduce((a, m) => a + (m.checklist?.length || 0), 0);
+      const totalPlanTasks = (proj.plan || []).reduce((a, d) => a + (d.tasks?.length || 0), 0);
+      const denom = totalChecks + totalPlanTasks;
+      const done = activeProgress.checkedItems.size + activeProgress.planDone.size;
+      const pct = denom > 0 ? Math.min(100, Math.round((done / denom) * 100)) : 0;
+      document.getElementById('global-progress-bar').style.width = `${pct}%`;
+      document.getElementById('global-progress-text').textContent = `${pct}%`;
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. TAB: LERNPLAN RENDERING
+    // -------------------------------------------------------------------------
+    function renderPlan() {
+      const proj = getActiveProject();
+      const plan = proj.plan || [];
+      document.getElementById('plan-title').textContent = `Lernplan: ${proj.title}`;
+      document.getElementById('plan-exam-date').value = proj.examDate || defaultExamDateStr(14);
+      document.getElementById('plan-daily-min').value = proj.dailyMinutes || 45;
+
+      const totalTasks = plan.reduce((a, d) => a + d.tasks.length, 0);
+      const doneTasks = plan.reduce((a, d) => a + d.tasks.filter(t => activeProgress.planDone.has(t.id)).length, 0);
+      const totalHours = ((plan.length * (proj.dailyMinutes || 45)) / 60).toFixed(1).replace('.', ',');
+      document.getElementById('plan-summary').textContent = `${plan.length} Lerntage bis ${formatDateDE(proj.examDate)} • ca. ${totalHours} Std. gesamt • ${doneTasks}/${totalTasks} Aufgaben erledigt`;
+
+      const p1 = plan.filter(d => d.phase.startsWith('1.')).length;
+      const p2 = plan.filter(d => d.phase.startsWith('2.')).length;
+      const p3 = plan.filter(d => d.phase.startsWith('3.') || d.phase === 'Generalprobe').length;
+
+      document.getElementById('plan-phases-bar').innerHTML = `
+        <div class="p-3.5 rounded-xl surface-elevated border-l-2" style="border-left-color: var(--accent-primary);">
+          <div class="text-[11px] font-mono text-accent">Phase 1 • ${p1} Tag(e)</div>
+          <div class="text-xs font-bold text-white mt-0.5">Stoff erarbeiten</div>
+          <div class="text-[11px] text-zinc-400">Spickzettel, Checklisten &amp; erste Karteikarten</div>
+        </div>
+        <div class="p-3.5 rounded-xl surface-elevated border-l-2 border-violet-500">
+          <div class="text-[11px] font-mono text-violet-400">Phase 2 • ${p2} Tag(e)</div>
+          <div class="text-xs font-bold text-white mt-0.5">Wiederholung (Spaced Repetition)</div>
+          <div class="text-[11px] text-zinc-400">Lücken schließen &amp; „Nochmal üben“-Karten</div>
+        </div>
+        <div class="p-3.5 rounded-xl surface-elevated border-l-2 border-emerald-500">
+          <div class="text-[11px] font-mono text-emerald-400">Phase 3 • ${p3} Tag(e)</div>
+          <div class="text-xs font-bold text-white mt-0.5">Probearbeit &amp; Feinschliff</div>
+          <div class="text-[11px] text-zinc-400">Klausursimulation mit Timer &amp; Fehleranalyse</div>
+        </div>
+      `;
+
+      document.getElementById('plan-days-container').innerHTML = plan.map(day => {
+        const dayDoneCount = day.tasks.filter(t => activeProgress.planDone.has(t.id)).length;
+        const allDone = dayDoneCount === day.tasks.length && day.tasks.length > 0;
+        const badgeCls = day.phaseColor === 'emerald'
+          ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+          : day.phaseColor === 'violet'
+            ? 'bg-accent-sec-soft'
+            : day.phaseColor === 'rose'
+              ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+              : 'bg-accent-soft';
+
+        return `
+          <div class="surface-card rounded-2xl p-4 ${allDone ? 'border-emerald-500/40' : ''}">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-lg ${badgeCls}">Tag ${day.dayNum}</span>
+                <span class="text-xs font-mono text-zinc-400">${formatDateDE(day.date)}</span>
+                <span class="text-[11px] text-zinc-500">• ${escHtml(day.phase)}</span>
+              </div>
+              <div class="flex items-center gap-2 text-xs font-mono">
+                <span class="text-zinc-400">⏱️ ~${day.minutes} Min</span>
+                <span class="${allDone ? 'text-emerald-400' : 'text-zinc-500'}">${dayDoneCount}/${day.tasks.length} ✔</span>
+              </div>
+            </div>
+            <div class="text-sm font-bold text-white mb-2.5">${escHtml(day.title)}</div>
+            <div class="space-y-1.5">
+              ${day.tasks.map(t => {
+                const checked = activeProgress.planDone.has(t.id);
+                return `
+                  <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl text-xs ${checked ? 'bg-emerald-500/10 border border-emerald-500/25' : 'surface-elevated'}">
+                    <button onclick="togglePlanTask('${t.id}')" class="flex-1 text-left flex items-start gap-2 cursor-pointer">
+                      <span class="font-mono font-bold ${checked ? 'text-emerald-400' : 'text-zinc-500'}">${checked ? '[✓]' : '[ ]'}</span>
+                      <span class="${checked ? 'line-through text-emerald-300/80' : 'text-zinc-200'}">${escHtml(t.text)}</span>
+                    </button>
+                    ${t.actionTab ? `<button onclick="jumpFromPlan('${t.actionTab}', '${t.moduleId || ''}')" class="px-2.5 py-1 rounded-lg bg-black/50 border text-[11px] text-accent hover:border-accent cursor-pointer shrink-0" style="border-color: var(--border-strong);">Öffnen →</button>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function togglePlanTask(taskId) {
+      if (activeProgress.planDone.has(taskId)) activeProgress.planDone.delete(taskId);
+      else activeProgress.planDone.add(taskId);
+      saveActiveProgress();
+      renderPlan();
+    }
+
+    function jumpFromPlan(tab, moduleId) {
+      activateTab(tab);
+      if (tab === 'modules' && moduleId) {
+        openModules.add(moduleId);
+        renderModules(document.getElementById('module-search').value);
+        setTimeout(() => document.getElementById(moduleId)?.scrollIntoView({ behavior: 'smooth' }), 60);
+      }
+    }
+
+    function recalculateActivePlan() {
+      const proj = getActiveProject();
+      proj.examDate = document.getElementById('plan-exam-date').value || defaultExamDateStr(14);
+      proj.dailyMinutes = Math.max(15, parseInt(document.getElementById('plan-daily-min').value, 10) || 45);
+      proj.plan = buildStudyPlan(proj);
+      activeProgress.planDone.clear();
+      saveAllProjects();
+      saveActiveProgress();
+      document.getElementById('nav-count-plan').textContent = `(${proj.plan.length}T)`;
+      renderPlan();
+      showToast(`Lernplan neu berechnet (${proj.plan.length} Tage bis ${formatDateDE(proj.examDate)}).`);
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. TAB: SPICKZETTEL-MODULE
+    // -------------------------------------------------------------------------
+    function toggleChecklistItem(e, key) {
+      e.stopPropagation();
+      if (activeProgress.checkedItems.has(key)) activeProgress.checkedItems.delete(key);
+      else activeProgress.checkedItems.add(key);
+      saveActiveProgress();
+      renderModules(document.getElementById('module-search').value);
+    }
+
+    function toggleAccordion(id) {
+      if (openModules.has(id)) openModules.delete(id);
+      else openModules.add(id);
+      renderModules(document.getElementById('module-search').value);
+    }
+
+    function expandAllModules(expand) {
+      const mods = getActiveProject().modules || [];
+      if (expand) mods.forEach(m => openModules.add(m.id));
+      else openModules.clear();
+      renderModules(document.getElementById('module-search').value);
+    }
+
+    function renderModules(filterText = '') {
+      const mods = getActiveProject().modules || [];
+      const container = document.getElementById('modules-container');
+      const pills = document.getElementById('module-pills');
+      const q = filterText.toLowerCase().trim();
+
+      pills.innerHTML = mods.map(m => {
+        const list = m.checklist || [];
+        const doneCount = list.filter((_, i) => activeProgress.checkedItems.has(`${m.id}_${i}`)).length;
+        const allDone = list.length > 0 && doneCount === list.length;
+        return `
+          <button onclick="openModules.add('${m.id}'); renderModules(document.getElementById('module-search').value); document.getElementById('${m.id}')?.scrollIntoView({behavior:'smooth'});" class="px-2.5 py-1 rounded-lg text-[11px] font-medium surface-elevated hover:border-zinc-500 transition flex items-center gap-1.5 cursor-pointer">
+            <span class="w-1.5 h-1.5 rounded-full ${allDone ? 'bg-emerald-400' : 'bg-zinc-600'}"></span>
+            <span>${escHtml(m.title.split('(')[0].trim().slice(0, 34))}</span>
+          </button>
+        `;
+      }).join('');
+
+      const filtered = mods.filter(m =>
+        !q ||
+        (m.title || '').toLowerCase().includes(q) ||
+        (m.tagline || '').toLowerCase().includes(q) ||
+        (m.html || '').toLowerCase().includes(q) ||
+        (m.checklist || []).some(c => c.toLowerCase().includes(q))
+      );
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="surface-card rounded-2xl p-6 text-center text-xs text-zinc-400">Kein Treffer für „${escHtml(filterText)}“.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(m => {
+        const list = m.checklist || [];
+        const doneCount = list.filter((_, idx) => activeProgress.checkedItems.has(`${m.id}_${idx}`)).length;
+        const allDone = list.length > 0 && doneCount === list.length;
+        const isOpen = q ? true : openModules.has(m.id);
+
+        return `
+          <article id="${m.id}" class="surface-card rounded-2xl overflow-hidden ${allDone ? 'border-emerald-500/30' : ''}">
+            <div onclick="toggleAccordion('${m.id}')" class="p-4 sm:px-5 sm:py-4 flex items-center justify-between gap-3 cursor-pointer hover:bg-white/[0.02] transition">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2 mb-0.5">
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-accent-soft">${escHtml(m.badge || 'Modul')}</span>
+                  <span class="text-[11px] font-mono ${allDone ? 'text-emerald-400' : 'text-zinc-500'}">${doneCount}/${list.length} ✔</span>
+                </div>
+                <h3 class="text-sm sm:text-base font-bold text-white truncate">${escHtml(m.title)}</h3>
+                <p class="text-xs text-zinc-400 truncate">${escHtml(m.tagline || '')}</p>
+              </div>
+              <span class="text-zinc-400 font-mono text-xs px-2.5 py-1 rounded-lg surface-elevated shrink-0">${isOpen ? '▲ Zuklappen' : '▼ Öffnen'}</span>
+            </div>
+
+            ${isOpen ? `
+              <div class="px-4 pb-4 sm:px-5 sm:pb-5 pt-2 border-t space-y-3" style="border-color: var(--border-subtle);">
+                ${m.html}
+                <div class="p-3 rounded-xl bg-black/40 border" style="border-color: var(--border-subtle);">
+                  <div class="text-[10px] font-mono uppercase tracking-wider text-zinc-400 mb-2">Checkliste für die Prüfung:</div>
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                    ${list.map((item, idx) => {
+                      const key = `${m.id}_${idx}`;
+                      const checked = activeProgress.checkedItems.has(key);
+                      return `
+                        <button onclick="toggleChecklistItem(event, '${key}')" class="text-left p-2 rounded-lg text-xs flex items-start gap-2 transition cursor-pointer ${checked ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/30' : 'surface-elevated text-zinc-300 hover:text-white'}">
+                          <span class="font-mono font-bold ${checked ? 'text-emerald-400' : 'text-zinc-500'}">${checked ? '[✓]' : '[ ]'}</span>
+                          <span class="${checked ? 'line-through opacity-75' : ''}">${escHtml(item)}</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+          </article>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('module-search').oninput = (e) => renderModules(e.target.value);
+
+    // -------------------------------------------------------------------------
+    // 13. TAB: KARTEIKARTEN-TRAINER
+    // -------------------------------------------------------------------------
+    let activeCards = [];
+    let currentCardIndex = 0;
+    let isFlipped = false;
+
+    function initFlashcardsForProject() {
+      const proj = getActiveProject();
+      const cards = proj.flashcards || [];
+      document.getElementById('fc-header-title').textContent = `Karteikarten-Trainer (${cards.length} Karten)`;
+
+      const cats = [...new Set(cards.map(c => c.cat || 'Allgemein'))];
+      const sel = document.getElementById('flashcard-category');
+      sel.innerHTML = `
+        <option value="all">Alle Karten (${cards.length})</option>
+        <option value="unmastered">Nur „Nochmal üben“</option>
+        ${cats.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('')}
+      `;
+      activeCards = [...cards];
+      currentCardIndex = 0;
+      updateCardDisplay();
+    }
+
+    function updateCardDisplay() {
+      const all = getActiveProject().flashcards || [];
+      document.getElementById('fc-mastered-count').textContent = activeProgress.masteredCards.size;
+      document.getElementById('fc-total-count').textContent = all.length;
+
+      if (!activeCards.length) {
+        document.getElementById('fc-counter').textContent = '0 / 0';
+        document.getElementById('fc-badge').textContent = 'Fertig';
+        document.getElementById('fc-front-text').textContent = all.length ? 'Alle Karten in dieser Auswahl gewusst! 🎉' : 'Noch keine Karteikarten vorhanden.';
+        document.getElementById('fc-back-text').textContent = 'Wähle oben eine andere Kategorie aus oder füge eigene Karten hinzu.';
+        return;
+      }
+
+      if (currentCardIndex >= activeCards.length) currentCardIndex = 0;
+      const card = activeCards[currentCardIndex];
+      isFlipped = false;
+      document.getElementById('fc-inner').classList.remove('rotate-y-180');
+      document.getElementById('fc-counter').textContent = `Karte ${currentCardIndex + 1} / ${activeCards.length}`;
+      document.getElementById('fc-badge').textContent = `${card.cat}${activeProgress.masteredCards.has(card.id) ? ' • ✓' : ''}`;
+      document.getElementById('fc-front-text').textContent = card.q;
+      document.getElementById('fc-back-text').textContent = card.a;
+    }
+
+    function flipCard() { if (activeCards.length) { isFlipped = !isFlipped; document.getElementById('fc-inner').classList.toggle('rotate-y-180', isFlipped); } }
+    function nextCard() { if (activeCards.length) { currentCardIndex = (currentCardIndex + 1) % activeCards.length; updateCardDisplay(); } }
+    function prevCard() { if (activeCards.length) { currentCardIndex = (currentCardIndex - 1 + activeCards.length) % activeCards.length; updateCardDisplay(); } }
+    function markCard(known) {
+      if (!activeCards.length) return;
+      const id = activeCards[currentCardIndex].id;
+      if (known) activeProgress.masteredCards.add(id); else activeProgress.masteredCards.delete(id);
+      saveActiveProgress();
+      nextCard();
+    }
+    function filterFlashcards() {
+      const all = getActiveProject().flashcards || [];
+      const cat = document.getElementById('flashcard-category').value;
+      if (cat === 'all') activeCards = [...all];
+      else if (cat === 'unmastered') activeCards = all.filter(c => !activeProgress.masteredCards.has(c.id));
+      else activeCards = all.filter(c => c.cat === cat);
+      currentCardIndex = 0;
+      updateCardDisplay();
+    }
+    function shuffleFlashcards() {
+      for (let i = activeCards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [activeCards[i], activeCards[j]] = [activeCards[j], activeCards[i]];
+      }
+      currentCardIndex = 0;
+      updateCardDisplay();
+    }
+    function toggleAddCardForm() {
+      document.getElementById('add-card-form').classList.toggle('hidden');
+    }
+    function addCustomFlashcard() {
+      const cat = document.getElementById('new-fc-cat').value.trim() || 'Eigene Karte';
+      const q = document.getElementById('new-fc-q').value.trim();
+      const a = document.getElementById('new-fc-a').value.trim();
+      if (!q || !a) { showToast('Bitte Frage und Antwort ausfüllen.', true); return; }
+      const proj = getActiveProject();
+      const nextId = proj.flashcards.reduce((m, c) => Math.max(m, c.id || 0), 0) + 1;
+      proj.flashcards.push({ id: nextId, cat, q, a });
+      saveAllProjects();
+      document.getElementById('new-fc-q').value = '';
+      document.getElementById('new-fc-a').value = '';
+      toggleAddCardForm();
+      document.getElementById('nav-count-fc').textContent = `(${proj.flashcards.length})`;
+      initFlashcardsForProject();
+      showToast('Karteikarte hinzugefügt.');
+    }
+
+    // -------------------------------------------------------------------------
+    // 14. TAB: PROBEARBEIT-SIMULATOR (R/F + MC + OFFENE AUFGABEN + TIMER + IHK)
+    // -------------------------------------------------------------------------
+    let examMode = 'tf';
+    let examTimerSec = 45 * 60;
+    let examTimerInterval = null;
+
+    function updateTimerDisplay() {
+      const m = String(Math.floor(examTimerSec / 60)).padStart(2, '0');
+      const s = String(examTimerSec % 60).padStart(2, '0');
+      document.getElementById('exam-timer-display').textContent = `${m}:${s}`;
+    }
+
+    function toggleExamTimer() {
+      const btn = document.getElementById('exam-timer-btn');
+      if (examTimerInterval) {
+        clearInterval(examTimerInterval);
+        examTimerInterval = null;
+        btn.textContent = 'Weiter';
+      } else {
+        btn.textContent = 'Pause';
+        examTimerInterval = setInterval(() => {
+          if (examTimerSec > 0) {
+            examTimerSec--;
+            updateTimerDisplay();
+          } else {
+            clearInterval(examTimerInterval);
+            examTimerInterval = null;
+            btn.textContent = 'Fertig';
+            showToast('⏰ Zeit abgelaufen! Jetzt Probearbeit auswerten.');
+            showExamGradeSummary();
+          }
+        }, 1000);
+      }
+    }
+
+    function resetExamTimer() {
+      clearInterval(examTimerInterval);
+      examTimerInterval = null;
+      examTimerSec = (getActiveProject().dailyMinutes || 45) * 60;
+      document.getElementById('exam-timer-btn').textContent = 'Start';
+      updateTimerDisplay();
+    }
+
+    function initExamForProject() {
+      const proj = getActiveProject();
+      document.getElementById('exam-header-title').textContent = `Probearbeit: ${proj.title}`;
+      document.getElementById('exam-mode-tf-btn').textContent = `1. Richtig / Falsch (${(proj.trueFalse || []).length})`;
+      document.getElementById('exam-mode-mc-btn').textContent = `2. Multiple Choice (${(proj.multipleChoice || []).length})`;
+      document.getElementById('exam-mode-open-btn').textContent = `3. Offene Aufgaben (${(proj.openQuestions || []).length})`;
+      document.getElementById('exam-grade-box').classList.add('hidden');
+      resetExamTimer();
+      renderTF();
+      renderMC();
+      renderOpenQuestions();
+      switchExamMode('tf');
+      updateExamScoreboard();
+    }
+
+    function switchExamMode(mode) {
+      examMode = mode;
+      const map = { tf: 'exam-mode-tf-btn', mc: 'exam-mode-mc-btn', open: 'exam-mode-open-btn' };
+      Object.entries(map).forEach(([k, id]) => {
+        document.getElementById(id).className = k === mode
+          ? 'px-3 py-1.5 rounded-xl font-semibold bg-accent-soft cursor-pointer'
+          : 'px-3 py-1.5 rounded-xl font-semibold surface-card text-zinc-400 cursor-pointer';
+      });
+      document.getElementById('exam-tf-container').classList.toggle('hidden', mode !== 'tf');
+      document.getElementById('exam-mc-container').classList.toggle('hidden', mode !== 'mc');
+      document.getElementById('exam-open-container').classList.toggle('hidden', mode !== 'open');
+    }
+
+    function computeTotalExamPoints() {
+      const proj = getActiveProject();
+      const tf = proj.trueFalse || [];
+      const mc = proj.multipleChoice || [];
+      const op = proj.openQuestions || [];
+
+      const tfPts = Object.entries(activeProgress.tfAnswers).filter(([i, v]) => tf[i] && tf[i].ans === v).length;
+      const mcPts = Object.entries(activeProgress.mcAnswers).filter(([i, v]) => mc[i] && mc[i].correct === v).length;
+      const opPts = Object.entries(activeProgress.openScores).reduce((sum, [i, v]) => sum + (op[i] ? Number(v) : 0), 0);
+
+      const maxPts = tf.length + mc.length + op.length * 2;
+      const achieved = tfPts + mcPts + opPts;
+      return { achieved, maxPts, tfPts, mcPts, opPts, tfMax: tf.length, mcMax: mc.length, opMax: op.length * 2 };
+    }
+
+    function updateExamScoreboard() {
+      const s = computeTotalExamPoints();
+      document.getElementById('exam-score').textContent = s.achieved;
+      document.getElementById('exam-total').textContent = s.maxPts;
+    }
+
+    function getIhkGrade(pct) {
+      if (pct >= 92) return { note: '1 (Sehr gut)', color: 'text-emerald-400' };
+      if (pct >= 81) return { note: '2 (Gut)', color: 'text-emerald-300' };
+      if (pct >= 67) return { note: '3 (Befriedigend)', color: 'text-accent' };
+      if (pct >= 50) return { note: '4 (Ausreichend)', color: 'text-amber-400' };
+      if (pct >= 30) return { note: '5 (Mangelhaft)', color: 'text-rose-400' };
+      return { note: '6 (Ungenügend)', color: 'text-rose-500' };
+    }
+
+    function showExamGradeSummary() {
+      const s = computeTotalExamPoints();
+      const pct = s.maxPts > 0 ? Math.round((s.achieved / s.maxPts) * 100) : 0;
+      const grade = getIhkGrade(pct);
+      const box = document.getElementById('exam-grade-box');
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-mono text-zinc-400">Auswertung (IHK-Schlüssel)</div>
+            <div class="text-lg font-bold ${grade.color} mt-0.5">${pct} % — Note ${grade.note}</div>
+            <div class="text-xs text-zinc-300 mt-1">
+              Richtig/Falsch: <strong>${s.tfPts}/${s.tfMax}</strong> • Multiple Choice: <strong>${s.mcPts}/${s.mcMax}</strong> • Offene Aufgaben: <strong>${s.opPts}/${s.opMax}</strong> (Gesamt: ${s.achieved}/${s.maxPts} Pkt.)
+            </div>
+          </div>
+          <button onclick="document.getElementById('exam-grade-box').classList.add('hidden')" class="px-3 py-1.5 rounded-lg surface-elevated text-xs text-zinc-400 hover:text-white cursor-pointer self-start">Schließen</button>
+        </div>
+      `;
+    }
+
+    function answerTF(idx, choice) { activeProgress.tfAnswers[idx] = choice; saveActiveProgress(); renderTF(); updateExamScoreboard(); }
+    function answerMC(qIdx, optIdx) { activeProgress.mcAnswers[qIdx] = optIdx; saveActiveProgress(); renderMC(); updateExamScoreboard(); }
+    function saveOpenAnswer(idx, val) { activeProgress.openAnswers[idx] = val; saveActiveProgress(); }
+    function scoreOpenQuestion(idx, pts) { activeProgress.openScores[idx] = pts; saveActiveProgress(); renderOpenQuestions(); updateExamScoreboard(); }
+
+    function renderTF() {
+      const list = getActiveProject().trueFalse || [];
+      const box = document.getElementById('exam-tf-container');
+      if (!list.length) {
+        box.innerHTML = `<div class="surface-card rounded-2xl p-6 text-center text-xs text-zinc-400">Keine Richtig/Falsch-Fragen in diesem Paket vorhanden.</div>`;
+        return;
+      }
+      box.innerHTML = list.map((item, idx) => {
+        const u = activeProgress.tfAnswers[idx];
+        const done = u !== undefined;
+        const ok = done && u === item.ans;
+        return `
+          <div class="surface-card rounded-2xl p-3.5 sm:p-4 ${done ? (ok ? 'border-emerald-500/40' : 'border-rose-500/40') : ''}">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div class="text-xs sm:text-sm font-medium text-white"><span class="font-mono text-zinc-500 mr-1">${idx + 1}.</span> ${escHtml(item.q)}</div>
+              <div class="flex gap-1.5 shrink-0">
+                <button onclick="answerTF(${idx}, true)" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${u === true ? (item.ans === true ? 'bg-emerald-500 text-black' : 'bg-rose-500 text-white') : 'surface-elevated text-zinc-300'}">Richtig</button>
+                <button onclick="answerTF(${idx}, false)" class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${u === false ? (item.ans === false ? 'bg-emerald-500 text-black' : 'bg-rose-500 text-white') : 'surface-elevated text-zinc-300'}">Falsch</button>
+              </div>
+            </div>
+            ${done ? `<div class="mt-2.5 p-2.5 rounded-xl text-xs ${ok ? 'bg-emerald-500/10 text-emerald-300' : 'bg-rose-500/10 text-rose-300'}"><strong>${ok ? '✓ Richtig!' : '✕ Falsch!'}</strong> ${escHtml(item.reason)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMC() {
+      const list = getActiveProject().multipleChoice || [];
+      const box = document.getElementById('exam-mc-container');
+      if (!list.length) {
+        box.innerHTML = `<div class="surface-card rounded-2xl p-6 text-center text-xs text-zinc-400">Keine Multiple-Choice-Fragen in diesem Paket vorhanden.</div>`;
+        return;
+      }
+      box.innerHTML = list.map((item, qIdx) => {
+        const u = activeProgress.mcAnswers[qIdx];
+        const done = u !== undefined;
+        const ok = done && u === item.correct;
+        return `
+          <div class="surface-card rounded-2xl p-4 ${done ? (ok ? 'border-emerald-500/40' : 'border-rose-500/40') : ''}">
+            <div class="text-xs sm:text-sm font-bold text-white mb-2.5"><span class="font-mono text-accent mr-1">${qIdx + 1}.</span> ${escHtml(item.q)}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${item.options.map((opt, oIdx) => {
+                let st = 'surface-elevated text-zinc-300 hover:text-white';
+                if (done) {
+                  if (oIdx === item.correct) st = 'bg-emerald-500/20 border-emerald-500 text-emerald-300 font-semibold';
+                  else if (oIdx === u) st = 'bg-rose-500/20 border-rose-500 text-rose-300';
+                }
+                return `<button onclick="answerMC(${qIdx}, ${oIdx})" class="text-left p-2.5 rounded-xl border text-xs cursor-pointer ${st}">${String.fromCharCode(65 + oIdx)}) ${escHtml(opt)}</button>`;
+              }).join('')}
+            </div>
+            ${done ? `<div class="mt-2.5 p-2.5 rounded-xl text-xs ${ok ? 'bg-emerald-500/10 text-emerald-300' : 'bg-rose-500/10 text-rose-300'}"><strong>${ok ? '✓ Richtig!' : '✕ Falsch!'}</strong> ${escHtml(item.exp)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderOpenQuestions() {
+      const list = getActiveProject().openQuestions || [];
+      const box = document.getElementById('exam-open-container');
+      if (!list.length) {
+        box.innerHTML = `<div class="surface-card rounded-2xl p-6 text-center text-xs text-zinc-400">Keine offenen Klausurfragen in diesem Paket vorhanden.</div>`;
+        return;
+      }
+      box.innerHTML = list.map((item, idx) => {
+        const ans = activeProgress.openAnswers[idx] || '';
+        const sc = activeProgress.openScores[idx];
+        return `
+          <div class="surface-card rounded-2xl p-4 space-y-3 ${sc !== undefined ? (sc === 2 ? 'border-emerald-500/40' : sc === 1 ? 'border-amber-500/40' : 'border-rose-500/40') : ''}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-xs sm:text-sm font-bold text-white"><span class="font-mono text-accent mr-1">${idx + 1}.</span> ${escHtml(item.q)}</div>
+              <span class="text-[11px] font-mono text-zinc-400 shrink-0">max. 2 Pkt.</span>
+            </div>
+            <textarea rows="3" oninput="saveOpenAnswer(${idx}, this.value)" placeholder="Schreibe hier deine eigene Klausurantwort..." class="w-full p-3 rounded-xl bg-black/60 border text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-accent" style="border-color: var(--border-strong);">${escHtml(ans)}</textarea>
+            <details class="rounded-xl surface-elevated p-3">
+              <summary class="text-xs font-semibold text-accent cursor-pointer select-none">👁️ Musterlösung anzeigen &amp; selbst bewerten</summary>
+              <div class="mt-2.5 text-xs text-zinc-200 whitespace-pre-line leading-relaxed">${escHtml(item.answer)}</div>
+              <div class="mt-3 pt-2.5 border-t flex flex-wrap items-center gap-2" style="border-color: var(--border-subtle);">
+                <span class="text-[11px] text-zinc-400">Eigene Bewertung:</span>
+                <button onclick="scoreOpenQuestion(${idx}, 0)" class="px-2.5 py-1 rounded-lg text-xs cursor-pointer ${sc === 0 ? 'bg-rose-500 text-white font-bold' : 'surface-card text-zinc-300'}">0 Pkt. (Falsch)</button>
+                <button onclick="scoreOpenQuestion(${idx}, 1)" class="px-2.5 py-1 rounded-lg text-xs cursor-pointer ${sc === 1 ? 'bg-amber-500 text-black font-bold' : 'surface-card text-zinc-300'}">1 Pkt. (Teilweise)</button>
+                <button onclick="scoreOpenQuestion(${idx}, 2)" class="px-2.5 py-1 rounded-lg text-xs cursor-pointer ${sc === 2 ? 'bg-emerald-500 text-black font-bold' : 'surface-card text-zinc-300'}">2 Pkt. (Vollständig)</button>
+              </div>
+            </details>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function resetExam() {
+      activeProgress.tfAnswers = {};
+      activeProgress.mcAnswers = {};
+      activeProgress.openAnswers = {};
+      activeProgress.openScores = {};
+      saveActiveProgress();
+      document.getElementById('exam-grade-box').classList.add('hidden');
+      renderTF();
+      renderMC();
+      renderOpenQuestions();
+      updateExamScoreboard();
+      resetExamTimer();
+    }
+
+    // -------------------------------------------------------------------------
+    // 15. LF3 INTERAKTIVE TOOLS (UNVERÄNDERT ERHALTEN)
+    // -------------------------------------------------------------------------
+    const ethStandards = {
+      '1000Base-T': { rate: '1.000 Mbit/s (1 Gbit/s)', mode: 'Base = Basisbandübertragung (keine Trägerfrequenz)', media: 'Twisted Pair Kupfer (mind. CAT 5e) • max. 100 m' },
+      '100Base-T': { rate: '100 Mbit/s (Fast Ethernet)', mode: 'Base = Basisbandübertragung', media: 'Twisted Pair Kupfer (mind. CAT 5) • max. 100 m' },
+      '10GBase-T': { rate: '10 Gbit/s (10.000 Mbit/s)', mode: 'Base = Basisbandübertragung', media: 'Twisted Pair Kupfer (mind. CAT 6A / CAT 7) • max. 100 m' },
+      '1000Base-SX': { rate: '1.000 Mbit/s (1 Gbit/s)', mode: 'Base = Basisbandübertragung', media: 'LWL (Lichtwellenleiter SX/LX) • bis 550 m' },
+      '1000Base-T1': { rate: '1.000 Mbit/s (1 Gbit/s)', mode: 'Base = Basisbandübertragung', media: '1 einziges geschirmtes Twisted-Pair-Adernpaar (15–40 m, Kfz / Smart Home)' },
+      '40GBase-LR4': { rate: '40 Gbit/s', mode: 'Base = Basisbandübertragung', media: 'Singlemode-LWL mit 4 Kanälen • bis 10 km (Rechenzentrum)' },
+      '10Base2': { rate: '10 Mbit/s', mode: 'Base = Basisbandübertragung', media: 'Koax RG58 Thin Ethernet (185 m) bzw. 10Base5 RG8 (500 m) – veraltet!' }
+    };
+
+    function decodeEthernet(std) {
+      const d = ethStandards[std];
+      document.querySelectorAll('.eth-btn').forEach(b => {
+        b.className = b.textContent.includes(std.split(' ')[0])
+          ? 'eth-btn px-2.5 py-1.5 rounded-lg text-xs font-mono bg-accent-soft cursor-pointer'
+          : 'eth-btn px-2.5 py-1.5 rounded-lg text-xs font-mono surface-elevated text-zinc-300 cursor-pointer';
+      });
+      document.getElementById('eth-decoder-output').innerHTML = `
+        <div class="text-sm font-mono font-bold text-accent">${std}</div>
+        <div class="text-xs text-zinc-300">• <strong>Datenrate:</strong> ${d.rate}</div>
+        <div class="text-xs text-zinc-300">• <strong>Übertragungsart:</strong> ${d.mode}</div>
+        <div class="text-xs text-zinc-300">• <strong>Leitungstyp &amp; Länge:</strong> ${d.media}</div>
+      `;
+    }
+    decodeEthernet('1000Base-T');
+
+    function setLinkPreset(p1, perm, p2) {
+      document.getElementById('link-patch1').value = p1;
+      document.getElementById('link-perm').value = perm;
+      document.getElementById('link-patch2').value = p2;
+      checkLinkLengths();
+    }
+
+    function checkLinkLengths() {
+      const p1 = parseFloat(document.getElementById('link-patch1').value) || 0;
+      const perm = parseFloat(document.getElementById('link-perm').value) || 0;
+      const p2 = parseFloat(document.getElementById('link-patch2').value) || 0;
+      const channel = p1 + perm + p2;
+      const permOk = perm <= 90;
+      const chanOk = channel <= 100;
+
+      document.getElementById('link-check-output').innerHTML = `
+        <div class="flex justify-between"><span>Permanent Link (Patchfeld ↔ Dose):</span> <strong class="font-mono ${permOk ? 'text-emerald-400' : 'text-rose-400'}">${perm} m / max. 90 m ${permOk ? '✔' : '✖'}</strong></div>
+        <div class="flex justify-between"><span>Channel Link (Switch ↔ Endgerät):</span> <strong class="font-mono ${chanOk ? 'text-emerald-400' : 'text-rose-400'}">${channel} m / max. 100 m ${chanOk ? '✔' : '✖'}</strong></div>
+        <div class="pt-1 text-[11px] ${permOk && chanOk ? 'text-emerald-300' : 'text-amber-300'}">
+          ${permOk && chanOk
+            ? '✅ Normgerecht für Kupfer-Twisted-Pair (EN 50173 / ISO 11801)!'
+            : '⚠️ Limit überschritten! Für Kupfer zu lang (z. B. 135 m zwischen Gebäuden bei Kleinfeld OHG) → Lichtwellenleiter (LWL) verwenden!'}
+        </div>
+      `;
+    }
+    checkLinkLengths();
+
+    function simulateVlan(vlanType) {
+      const pcVerw = document.getElementById('vlan-pc-verw');
+      const pcSchule = document.getElementById('vlan-pc-schule');
+      const srvVerw = document.getElementById('vlan-srv-verw');
+      const srvSchule = document.getElementById('vlan-srv-schule');
+      const pipe = document.getElementById('vlan-trunk-pipe');
+      const status = document.getElementById('vlan-trunk-status');
+      const box = document.getElementById('vlan-explanation-box');
+
+      [pcVerw, pcSchule, srvVerw, srvSchule].forEach(el => { el.style.borderColor = 'var(--border-subtle)'; el.style.opacity = '0.4'; });
+
+      if (vlanType === 'verwaltung') {
+        pcVerw.style.borderColor = '#f59e0b'; pcVerw.style.opacity = '1';
+        srvVerw.style.borderColor = '#f59e0b'; srvVerw.style.opacity = '1';
+        pipe.style.borderColor = '#f59e0b';
+        status.innerHTML = `<span class="text-amber-400 font-semibold">[802.1Q Tag: VLAN 10 | Verwaltung]</span>`;
+        box.innerHTML = `🟡 <strong class="text-amber-400">VLAN 10:</strong> PC1 sendet <em>untagged</em> (1518 B) → Switch 1 klebt Tag „VLAN 10“ an (<em>tagged</em>, 1522 B über Trunk) → Switch 2 entfernt Tag (<em>untagged</em>) und sendet nur an Server Verwaltung.`;
+      } else {
+        pcSchule.style.borderColor = 'var(--accent-primary)'; pcSchule.style.opacity = '1';
+        srvSchule.style.borderColor = 'var(--accent-primary)'; srvSchule.style.opacity = '1';
+        pipe.style.borderColor = 'var(--accent-primary)';
+        status.innerHTML = `<span class="text-accent font-semibold">[802.1Q Tag: VLAN 20 | Schulnetz]</span>`;
+        box.innerHTML = `🔵 <strong class="text-accent">VLAN 20:</strong> PC1 sendet <em>untagged</em> (1518 B) → Switch 1 klebt Tag „VLAN 20“ an (<em>tagged</em>, 1522 B über Trunk) → Switch 2 entfernt Tag (<em>untagged</em>) und sendet nur an Server Schulnetz.`;
+      }
+    }
+
+    const vpnPartsInfo = {
+      outer: '<strong>1. Äußeres IP-Paket (unverschlüsselt):</strong> Öffentliche Quell- und Ziel-IP-Adresse der VPN-Endpunkte für das Routing im Internet.',
+      header: '<strong>2. VPN-Header:</strong> Protokollinformationen zur Verarbeitung und Entschlüsselung des VPN-Pakets.',
+      inner: '<strong>3. Innerer IP-Header (verschlüsselt 🔒):</strong> Ursprüngliche private LAN-IP-Adressen von Sender und Empfänger.',
+      payload: '<strong>4. Nutzdaten (verschlüsselt 🔒):</strong> Eigentliche Informationen, z. B. HTTP-Anfrage.'
+    };
+    function inspectVpnPart(p) { document.getElementById('vpn-inspector-detail').innerHTML = vpnPartsInfo[p]; }
+
+    function calculateTransferTime() {
+      const size = parseFloat(document.getElementById('calc-size').value);
+      const sizeUnit = document.getElementById('calc-size-unit').value;
+      const rate = parseFloat(document.getElementById('calc-rate').value);
+      const rateUnit = document.getElementById('calc-rate-unit').value;
+      if (isNaN(size) || isNaN(rate) || size <= 0 || rate <= 0) return;
+
+      const sizeMult = { MB: 1e6 * 8, GB: 1e9 * 8, TB: 1e12 * 8, MiB: Math.pow(1024, 2) * 8, GiB: Math.pow(1024, 3) * 8 };
+      const rateMult = { Kbit: 1e3, Mbit: 1e6, Gbit: 1e9, MB: 1e6 * 8 };
+      const bits = size * sizeMult[sizeUnit];
+      const bps = rate * rateMult[rateUnit];
+      const sec = bits / bps;
+      document.getElementById('calc-result').innerHTML = `D = ${bits.toLocaleString('de-DE')} Bit | C = ${bps.toLocaleString('de-DE')} Bit/s → <strong class="text-accent">t = ${Number(sec.toFixed(2))} s</strong>`;
+    }
+
+
+    // -------------------------------------------------------------------------
+    // 16. INITIALISIERUNG
+    // -------------------------------------------------------------------------
+    document.getElementById('new-proj-date').value = defaultExamDateStr(14);
+    loadAllProjects();
+    switchProject(activeProjectId);
+  </script>
+</body>
+</html>
